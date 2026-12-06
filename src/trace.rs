@@ -1,8 +1,19 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::sync::Once;
+use std::sync::OnceLock;
 
 static INIT: Once = Once::new();
+
+static VERBOSE: OnceLock<bool> = OnceLock::new();
+
+pub fn verbose() -> bool {
+    *VERBOSE.get_or_init(|| {
+        std::env::var("TOASTBAR_VERBOSE")
+            .map(|v| v.eq_ignore_ascii_case("1") || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false)
+    })
+}
 
 fn log_path() -> Option<std::path::PathBuf> {
     std::env::var("TOASTBAR_LOG")

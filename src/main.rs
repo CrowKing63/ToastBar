@@ -245,22 +245,28 @@ fn run_parent() {
         }
 
         while let Ok(event) = event_rx.try_recv() {
-            trace::log(format!("hook event: {event:?}"));
+            if trace::verbose() {
+                trace::log(format!("hook event: {event:?}"));
+            }
             match event {
                 hooks::TriggerEvent::Escape
                 | hooks::TriggerEvent::ClipboardShortcut
                 | hooks::TriggerEvent::RightClickDown => {
-                    trace::log(format!("dismiss path: {event:?} child_present={}", child.is_some()));
+                    if trace::verbose() {
+                        trace::log(format!("dismiss path: {event:?} child_present={}", child.is_some()));
+                    }
                     dismiss(&dismiss_path, &mut last_dismiss, child.is_some());
                     dismiss_processing_pill(&mut processing_child, &processing_dismiss_path);
                 }
                 hooks::TriggerEvent::MouseDown => {
                     let spawned_ms = spawned_at.elapsed().as_millis();
                     let since_trigger_ms = Instant::now().duration_since(last_trigger).as_millis();
-                    trace::log(format!(
-                        "mousedown dismiss gate: child_present={} spawned_ms={spawned_ms} since_last_trigger_ms={since_trigger_ms}",
-                        child.is_some(),
-                    ));
+                    if trace::verbose() {
+                        trace::log(format!(
+                            "mousedown dismiss gate: child_present={} spawned_ms={spawned_ms} since_last_trigger_ms={since_trigger_ms}",
+                            child.is_some(),
+                        ));
+                    }
                     if child.is_some()
                         && spawned_ms > 300
                         && since_trigger_ms >= 600
