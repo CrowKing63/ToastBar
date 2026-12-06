@@ -67,11 +67,32 @@ mod win32_dwm {
         pub fn CreateRoundRectRgn(x1: i32, y1: i32, x2: i32, y2: i32, w: i32, h: i32) -> isize;
         pub fn SetWindowRgn(hwnd: *mut c_void, hrgn: isize, bredraw: i32) -> i32;
         pub fn GetDpiForWindow(hwnd: *mut c_void) -> u32;
+        pub fn GetWindowRect(hwnd: *mut c_void, rect: *mut RECT) -> i32;
+        pub fn SetWindowPos(
+            hwnd: *mut c_void,
+            insert_after: *mut c_void,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            flags: u32,
+        ) -> i32;
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    pub struct RECT {
+        pub left: i32,
+        pub top: i32,
+        pub right: i32,
+        pub bottom: i32,
     }
 
     pub const GWL_EXSTYLE: i32 = -20;
     pub const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
     pub const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
+    pub const SWP_NOZORDER: u32 = 0x0004;
+    pub const SWP_NOACTIVATE: u32 = 0x0010;
 }
 
 pub fn run_overlay(state: OverlayState, dismiss_path: std::path::PathBuf) -> i32 {
@@ -194,6 +215,36 @@ impl OverlayApp {
         }
     }
 
+    fn resize_window(&mut self, desired_width_points: f32) {
+        let hwnd = self.hwnd as *mut std::os::raw::c_void;
+        if hwnd.is_null() {
+            return;
+        }
+        unsafe {
+            let mut cur = win32_dwm::RECT::default();
+            if win32_dwm::GetWindowRect(hwnd, &mut cur) == 0 {
+                return;
+            }
+            let dpi = win32_dwm::GetDpiForWindow(hwnd) as f32 / 96.0;
+            let new_w = (desired_width_points * dpi).round() as i32;
+            if new_w > 0 && new_w != cur.right - cur.left {
+                let wa = crate::popup::work_area();
+                let max_left = (wa.right - new_w - 4).max(wa.left + 4);
+                let left = ((cur.left + cur.right) / 2 - new_w / 2).clamp(wa.left + 4, max_left);
+                let _ = win32_dwm::SetWindowPos(
+                    hwnd,
+                    std::ptr::null_mut(),
+                    left,
+                    cur.top,
+                    new_w,
+                    cur.bottom - cur.top,
+                    win32_dwm::SWP_NOZORDER | win32_dwm::SWP_NOACTIVATE,
+                );
+            }
+            self.state.width = desired_width_points;
+        }
+    }
+
     fn close(&mut self, root_ui: &mut egui::Ui, code: i32) {
         if self.closed {
             return;
@@ -275,6 +326,15 @@ impl eframe::App for OverlayApp {
         }
         let gap = 10.0;
         let total = widths.iter().sum::<f32>() + gap * (buttons.len().saturating_sub(1) as f32);
+        let desired = total + 24.0;
+        if (desired - self.state.width).abs() > 0.5 {
+            crate::trace::log(format!(
+                "overlay self-resize: {:.1} -> {:.1}",
+                self.state.width, desired
+            ));
+            self.resize_window(desired);
+            root_ui.ctx().request_repaint();
+        }
         let content_y = rect.center().y;
         let mut x = rect.min.x + (rect.width() - total) * 0.5;
         let mut picked: Option<usize> = None;
