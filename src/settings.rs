@@ -439,7 +439,7 @@ impl SettingsApp {
                     (Theme::Light, t("Str_ThemeLight")),
                     (Theme::Dark, t("Str_ThemeDark")),
                 ];
-                draw_segmented(ui, &pal, options, &mut self.settings.theme);
+                draw_segmented(ui, &pal, options, Vec::new(), &mut self.settings.theme);
             });
             form_row(ui, &pal, t("Str_Language"), |ui| {
                 let current_label = language_label(&self.settings.language).to_string();
@@ -561,6 +561,41 @@ impl SettingsApp {
                     t("Str_TriggerKeyboard").to_string(),
                 );
             });
+            form_row(ui, &pal, t("Str_TriggerSensitivity"), |ui| {
+                let options = vec![
+                    (1u8, t("Str_SensitivityMinimum")),
+                    (2u8, t("Str_SensitivityStrict")),
+                    (3u8, t("Str_SensitivityStandard")),
+                    (4u8, t("Str_SensitivityRelaxed")),
+                    (5u8, t("Str_SensitivityMaximum")),
+                ];
+                let tooltips = vec![
+                    t("Str_SensitivityMinimumDesc"),
+                    t("Str_SensitivityStrictDesc"),
+                    t("Str_SensitivityStandardDesc"),
+                    t("Str_SensitivityRelaxedDesc"),
+                    t("Str_SensitivityMaximumDesc"),
+                ];
+                draw_segmented(
+                    ui,
+                    &pal,
+                    options,
+                    tooltips,
+                    &mut self.settings.trigger_sensitivity,
+                );
+            });
+            let sensitivity_desc = match self.settings.trigger_sensitivity {
+                1 => t("Str_SensitivityMinimumDesc"),
+                2 => t("Str_SensitivityStrictDesc"),
+                3 => t("Str_SensitivityStandardDesc"),
+                4 => t("Str_SensitivityRelaxedDesc"),
+                _ => t("Str_SensitivityMaximumDesc"),
+            };
+            ui.label(
+                RichText::new(sensitivity_desc)
+                    .size(12.0)
+                    .color(pal.text_secondary),
+            );
             ui.add_space(4.0);
             form_row(ui, &pal, t("Str_KeyboardShortcut"), |ui| {
                 let capturing = self.capturing_hotkey;
@@ -1047,11 +1082,12 @@ fn draw_quick_row_controls(
     }
 }
 
-fn draw_segmented(
+fn draw_segmented<T: Copy + PartialEq>(
     ui: &mut egui::Ui,
     pal: &themes::Palette,
-    options: Vec<(Theme, String)>,
-    current: &mut Theme,
+    options: Vec<(T, String)>,
+    tooltips: Vec<String>,
+    current: &mut T,
 ) {
     let text_size = 12.0;
     let mut segment_sizes = Vec::new();
@@ -1078,7 +1114,7 @@ fn draw_segmented(
     let mut clicked = None;
     for (i, (value, label)) in options.iter().enumerate() {
         let seg_rect = egui::Rect::from_min_size(egui::pos2(x, rect.top() + 4.0), segment_sizes[i]);
-        let resp = ui.allocate_rect(seg_rect, Sense::click());
+        let mut resp = ui.allocate_rect(seg_rect, Sense::click());
         let selected = *current == *value;
         if selected {
             ui.painter()
@@ -1103,7 +1139,12 @@ fn draw_segmented(
             seg_rect.center().x - galley.size().x / 2.0,
             seg_rect.center().y - galley.size().y / 2.0,
         );
-        ui.painter().galley(pos, galley, pal.text_secondary);
+        ui.painter().galley(pos, galley, text_color);
+        if let Some(tip) = tooltips.get(i) {
+            if !tip.is_empty() {
+                resp = resp.on_hover_text(tip.as_str());
+            }
+        }
         if resp.clicked() {
             clicked = Some(*value);
         }

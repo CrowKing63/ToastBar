@@ -26,6 +26,8 @@ Click any action button to run it. Dismiss with **Esc**, a **right-click**, or c
 
 The triggers can be toggled one by one in Settings. Actions are filtered at runtime: LLM actions stay hidden until an API key is saved, and write actions (Paste/Cut/etc.) only appear in editable controls.
 
+A **Trigger sensitivity** setting tunes how eagerly the bar appears: Strict levels only pop up on verified text selections, while Relaxed levels also react to focused fields and a broader set of controls.
+
 ---
 
 ## Why ToastBar?
@@ -47,6 +49,7 @@ The triggers can be toggled one by one in Settings. Actions are filtered at runt
 
 - **Instant action bar** - select any text anywhere on Windows and get a floating pill menu above your cursor
 - **Multiple trigger methods** - mouse drag, double-click, keyboard selection (Shift+arrows / Ctrl+A), long-press, or a custom hotkey
+- **Adjustable trigger sensitivity** - five levels from Strict (verified selections only) to Relaxed (focused fields, broader controls)
 - **AI actions** - Replace, Copy to clipboard, or Popup with AI-generated results
 - **Utility actions** - Copy, Cut, Paste, key simulation, and Google Search without any AI calls
 - **Keyboard-friendly** - works with Shift+arrow key selection and Ctrl+A; Paste/Cut automatically hidden in read-only contexts

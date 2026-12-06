@@ -343,32 +343,26 @@ fn run_parent() {
     drop(tray_icon);
 }
 
-fn cursor_is_text_ish() -> (bool, String) {
+fn cursor_is_text_ish() -> (bool, bool, String) {
     let mut info = CURSORINFO {
         cbSize: std::mem::size_of::<CURSORINFO>() as u32,
         ..Default::default()
     };
     if let Err(e) = unsafe { GetCursorInfo(&mut info) } {
         trace::log(format!("cursor gate: GetCursorInfo failed: {e}"));
-        return (false, format!("getcursorinfo_failed: {e}"));
+        return (false, false, format!("getcursorinfo_failed: {e}"));
     }
     let showing = (info.flags.0 & CURSOR_SHOWING.0) == CURSOR_SHOWING.0;
     let ibeam = unsafe { LoadCursorW(None, IDC_IBEAM) }.ok();
     let arrow = unsafe { LoadCursorW(None, IDC_ARROW) }.ok();
-    let mut text_ish = false;
-    if showing {
-        text_ish = ibeam.as_ref().map(|i| i == &info.hCursor).unwrap_or(false)
-            || arrow.as_ref().map(|i| i == &info.hCursor).unwrap_or(false);
-    }
+    let ib_match = showing && ibeam.as_ref().map(|i| i == &info.hCursor).unwrap_or(false);
+    let arrow_match = showing && arrow.as_ref().map(|i| i == &info.hCursor).unwrap_or(false);
     let log = format!(
         "cursor={:?} showing={} ib_match={} arrow_match={}",
-        info.hCursor,
-        showing,
-        showing && ibeam.as_ref().map(|i| i == &info.hCursor).unwrap_or(false),
-        showing && arrow.as_ref().map(|i| i == &info.hCursor).unwrap_or(false),
+        info.hCursor, showing, ib_match, arrow_match,
     );
     trace::log(format!("cursor gate: {log}"));
-    (text_ish, log)
+    (ib_match, arrow_match, log)
 }
 
 fn point_is_text_target(p: Option<automation::PointElement>) -> bool {
@@ -425,6 +419,12 @@ fn handle_trigger(
     if !enabled {
         return;
     }
+    let is_hotkey = matches!(event, hooks::TriggerEvent::CustomHotkey);
+    let policy = triggers::ConditionPolicy::for_level(settings.trigger_sensitivity);
+    trace::log(format!(
+        "sensitivity: level={} hotkey_exempt={is_hotkey} policy={policy:?}",
+        settings.trigger_sensitivity
+    ));
     let now = Instant::now();
     let since_last = now.duration_since(*last_trigger).as_millis();
     trace::log(format!("trigger debounce: since_last_trigger_ms={since_last}"));
@@ -439,19 +439,13 @@ fn handle_trigger(
         trace::log("trigger bail: suppressed (<150ms since last dismiss)");
         return;
     }
-    if matches!(event,
-        hooks::TriggerEvent::MouseUp
-        | hooks::TriggerEvent::DoubleClickRelease
-        | hooks::TriggerEvent::TripleClickRelease
-        | hooks::TriggerEvent::LongPress
-        | hooks::TriggerEvent::KeyboardSelection
-        | hooks::TriggerEvent::CustomHotkey)
-    {
+    if !is_hotkey {
         trace::log(format!("cursor gate enter: event={event:?} point={:?}", cursor_point()));
-        let (is_text, detail) = cursor_is_text_ish();
-        trace::log(format!("cursor gate decision: event={event:?} is_text={is_text} ({detail})"));
-        if !is_text {
-            trace::log(format!("cursor gate bail: event={event:?} cursor is not arrow/I-beam — likely not a text field"));
+        let (ibeam, arrow, detail) = cursor_is_text_ish();
+        let accepted = triggers::cursor_gate_accepts(&policy, ibeam, arrow);
+        trace::log(format!("cursor gate decision: event={event:?} accepted={accepted} ({detail})"));
+        if !accepted {
+            trace::log(format!("cursor gate bail: event={event:?} cursor shape rejected at sensitivity level {}", settings.trigger_sensitivity));
             return;
         }
     }
@@ -480,17 +474,19 @@ fn handle_trigger(
     trace::log(format!("trigger point={raw_point:?}"));
     let point_info = automation::point_element(raw_point);
     trace::log(format!("point_element: {point_info:?}"));
-    if matches!(event,
-        hooks::TriggerEvent::MouseUp
-        | hooks::TriggerEvent::DoubleClickRelease
-        | hooks::TriggerEvent::TripleClickRelease
-        | hooks::TriggerEvent::LongPress
-        | hooks::TriggerEvent::KeyboardSelection
-        | hooks::TriggerEvent::CustomHotkey)
-        && !point_is_text_target(point_info)
-    {
-        trace::log(format!("point gate bail: cursor is not over a text-like target ({:?})", point_info));
-        return;
+    if !is_hotkey {
+        let point_text_like = point_is_text_target(point_info);
+        let focused_has_text = !capture.selected_text.trim().is_empty()
+            || !capture.value_text.trim().is_empty()
+            || !capture.document_text.trim().is_empty();
+        trace::log(format!(
+            "point gate decision: point_text_like={point_text_like} focused_has_text={focused_has_text} point_required={} fallback={}",
+            policy.point_required, policy.focused_text_fallback
+        ));
+        if !triggers::point_gate_accepts(&policy, point_text_like, focused_has_text) {
+            trace::log(format!("point gate bail: cursor is not over a text-like target ({point_info:?})"));
+            return;
+        }
     }
     let hwnd = unsafe { windows::Win32::UI::WindowsAndMessaging::WindowFromPoint(POINT { x: raw_point.0, y: raw_point.1 }) };
     let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
@@ -521,21 +517,35 @@ fn handle_trigger(
         point_info.map(|p| p.has_text_pattern),
         point_info.and_then(|p| p.parent_control_type),
     ));
-    let decision = triggers::classify(
-        &class_of(hwnd),
-        &class_of(root),
-        "",
-        raw_point,
-        focused,
-        point_info.map(|p| p.control_type),
-        point_info.map(|p| p.writable).unwrap_or(false),
-        point_info.map(|p| p.has_selection).unwrap_or(false),
-        point_info.map(|p| p.has_text_pattern).unwrap_or(false),
-        is_keyboard,
-        true,
-        verification,
-        point_info.and_then(|p| p.parent_control_type),
-    );
+    let decision = if is_hotkey {
+        let decision = triggers::hotkey_decision(
+            triggers::is_excluded(&class_of(hwnd), &class_of(root)),
+            capture.is_editable,
+            capture.has_selection,
+        );
+        trace::log(format!(
+            "hotkey exempt: editable={} has_selection={} => {decision:?}",
+            capture.is_editable, capture.has_selection
+        ));
+        decision
+    } else {
+        triggers::classify(
+            &policy,
+            &class_of(hwnd),
+            &class_of(root),
+            "",
+            raw_point,
+            focused,
+            point_info.map(|p| p.control_type),
+            point_info.map(|p| p.writable).unwrap_or(false),
+            point_info.map(|p| p.has_selection).unwrap_or(false),
+            point_info.map(|p| p.has_text_pattern).unwrap_or(false),
+            is_keyboard,
+            true,
+            verification,
+            point_info.and_then(|p| p.parent_control_type),
+        )
+    };
     trace::log(format!(
         "trigger verdict: event={event:?} decision={decision:?} hwnd_class={:?} root_class={:?}",
         class_of(hwnd),

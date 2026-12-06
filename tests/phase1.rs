@@ -1,6 +1,6 @@
 use toastbar::actions::{self, ActionType};
 use toastbar::config::{self, ActionProfile, AppSettings, ButtonDisplayMode, QuickActionKind};
-use toastbar::triggers::{self, ControlType, FocusInfo, TriggerCase};
+use toastbar::triggers::{self, ConditionPolicy, ControlType, FocusInfo, TriggerCase};
 
 fn action(name: &str, result: &str, requires: Option<bool>) -> ActionProfile {
     ActionProfile {
@@ -89,6 +89,7 @@ fn classifier_excludes_shell_and_uses_focus() {
         bounds: Some((0, 0, 100, 100)),
     };
     let decision = triggers::classify(
+        &ConditionPolicy::for_level(3),
         "RichEditD2DPT", "Notepad", "notepad", (10, 10), Some(focused), None,
         false, false, false, false, true, true, None,
     );
@@ -97,6 +98,7 @@ fn classifier_excludes_shell_and_uses_focus() {
     assert!(decision.has_text);
 
     let excluded = triggers::classify(
+        &ConditionPolicy::for_level(3),
         "SysListView32", "Progman", "explorer", (10, 10), Some(focused), None,
         false, false, false, false, true, true, None,
     );
@@ -106,18 +108,21 @@ fn classifier_excludes_shell_and_uses_focus() {
 #[test]
 fn classifier_point_and_browser_paths() {
     let decision = triggers::classify(
+        &ConditionPolicy::for_level(3),
         "Chrome_WidgetWin_1", "Chrome_WidgetWin_1", "chrome", (10, 10), None,
         Some(ControlType::Group), false, false, false, false, true, true, Some(ControlType::Group),
     );
     assert_eq!(decision.case, TriggerCase::OutsideSelection);
 
     let decision = triggers::classify(
+        &ConditionPolicy::for_level(3),
         "RichEditD2DPT", "Notepad", "notepad", (10, 10), None,
         Some(ControlType::Edit), true, true, false, false, true, true, None,
     );
     assert_eq!(decision.case, TriggerCase::InputField);
 
     let decision = triggers::classify(
+        &ConditionPolicy::for_level(3),
         "SomeClass", "SomeRoot", "app", (10, 10), None,
         Some(ControlType::Document), false, false, false, false, true, false, None,
     );

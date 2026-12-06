@@ -143,6 +143,10 @@ pub const API_PRESETS: [(&str, &str); 10] = [
     ("vLLM (local)", "http://localhost:8000/v1"),
 ];
 
+fn default_trigger_sensitivity() -> u8 {
+    3
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct AppSettings {
@@ -161,6 +165,8 @@ pub struct AppSettings {
     pub enable_double_click_trigger: bool,
     pub enable_long_press_trigger: bool,
     pub enable_keyboard_selection_trigger: bool,
+    #[serde(default = "default_trigger_sensitivity")]
+    pub trigger_sensitivity: u8,
     pub sound_enabled: bool,
     pub popup_placement: PopupPlacementMode,
     pub popup_auto_close_enabled: bool,
@@ -236,6 +242,7 @@ impl Default for AppSettings {
             enable_double_click_trigger: true,
             enable_long_press_trigger: true,
             enable_keyboard_selection_trigger: true,
+            trigger_sensitivity: 3,
             sound_enabled: true,
             popup_placement: PopupPlacementMode::BottomRight,
             popup_auto_close_enabled: true,
@@ -267,6 +274,7 @@ pub fn normalize(settings: &mut AppSettings) {
     if settings.popup_auto_close_seconds < 1 {
         settings.popup_auto_close_seconds = 20;
     }
+    settings.trigger_sensitivity = settings.trigger_sensitivity.clamp(1, 5);
     for action in settings.actions.iter_mut() {
         action.requires_selection = Some(true);
         action.clean_output = true;
