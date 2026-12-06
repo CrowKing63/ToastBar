@@ -1266,6 +1266,35 @@ fn key_to_vk(key: Key) -> u32 {
     }
 }
 
+pub fn capture_hotkey(
+    keys_down: &std::collections::HashSet<Key>,
+    events: &[egui::Event],
+) -> (u32, Option<Key>) {
+    let mut modifiers = 0u32;
+    for key in keys_down {
+        match key {
+            Key::ControlLeft | Key::ControlRight => modifiers |= 0x02,
+            Key::AltLeft | Key::AltRight => modifiers |= 0x01,
+            Key::ShiftLeft | Key::ShiftRight => modifiers |= 0x04,
+            _ => {}
+        }
+    }
+    let bindable = |key: Key| key_to_vk(key) != 0;
+    let key = keys_down
+        .iter()
+        .copied()
+        .find(|key| bindable(*key))
+        .or_else(|| {
+            events.iter().find_map(|event| match event {
+                egui::Event::Key {
+                    key, pressed: true, ..
+                } if bindable(*key) => Some(*key),
+                _ => None,
+            })
+        });
+    (modifiers, key)
+}
+
 fn icon_button(
     ui: &mut egui::Ui,
     enabled: bool,
@@ -1432,25 +1461,7 @@ impl eframe::App for SettingsApp {
         let ctx = root_ui.ctx().clone();
         if self.capturing_hotkey {
             let (mods, pressed) = root_ui.input(|input| {
-                let mut modifiers = 0u32;
-                if input.modifiers.ctrl {
-                    modifiers |= 0x02;
-                }
-                if input.modifiers.alt {
-                    modifiers |= 0x01;
-                }
-                if input.modifiers.shift {
-                    modifiers |= 0x04;
-                }
-                let key = input.keys_down.iter().next().copied().or_else(|| {
-                    input.events.iter().find_map(|event| match event {
-                        egui::Event::Key {
-                            key, pressed: true, ..
-                        } => Some(*key),
-                        _ => None,
-                    })
-                });
-                (modifiers, key)
+                capture_hotkey(&input.keys_down, &input.events)
             });
             if let Some(key) = pressed {
                 if key == Key::Escape {
