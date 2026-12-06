@@ -1473,6 +1473,10 @@ impl eframe::App for SettingsApp {
             self.pal = themes::Palette::for_theme(self.settings.theme);
             ctx.set_visuals(build_visuals(self.settings.theme));
         }
+        let indicator_up = self.status_kind == StatusKind::Success && self.status_time.is_some();
+        if self.dirty_since.is_some() || indicator_up {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
         self.auto_save();
         let rect = root_ui.available_rect_before_wrap();
         let w = rect.width();
