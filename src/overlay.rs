@@ -101,9 +101,17 @@ pub fn run_overlay(state: OverlayState, dismiss_path: std::path::PathBuf) -> i32
         opts,
         Box::new(move |cc: &eframe::CreationContext<'_>| {
             let mut fonts = FontDefinitions::default();
+            let mut mdl2_fonts: Vec<String> = Vec::new();
             if let Ok(data) = std::fs::read(r"C:\Windows\Fonts\segmdl2.ttf") {
                 fonts.font_data.insert("segmdl2".to_string(), std::sync::Arc::new(FontData::from_owned(data)));
-                fonts.families.insert(FontFamily::Name("MDL2".into()), vec!["segmdl2".to_string()]);
+                mdl2_fonts.push("segmdl2".to_string());
+            }
+            if let Ok(data) = std::fs::read(r"C:\Windows\Fonts\seguisym.ttf") {
+                fonts.font_data.insert("seguisym".to_string(), std::sync::Arc::new(FontData::from_owned(data)));
+                mdl2_fonts.push("seguisym".to_string());
+            }
+            if !mdl2_fonts.is_empty() {
+                fonts.families.insert(FontFamily::Name("MDL2".into()), mdl2_fonts);
             }
             cc.egui_ctx.set_fonts(fonts);
             let mut app = app;

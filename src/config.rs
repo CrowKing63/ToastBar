@@ -324,17 +324,21 @@ pub fn quick_entry(settings: &mut AppSettings, kind: QuickActionKind) -> &mut Qu
         .unwrap()
 }
 
+pub fn simulate_key_display(name: &str) -> (&'static str, &'static str) {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "enter" | "return" => ("Str_KeyEnter", "\u{21B5}"),
+        "space" => ("Str_KeySpace", "\u{2423}"),
+        "delete" => ("Str_KeyDelete", "\u{2326}"),
+        "backspace" => ("Str_KeyBackspace", "\u{232B}"),
+        "escape" | "esc" => ("Str_KeyEscape", "\u{238B}"),
+        "tab" => ("Str_KeyTab", "\u{21E5}"),
+        _ => ("Str_ActionSimulateKey", "\u{E765}"),
+    }
+}
+
 fn quick_profile(kind: QuickActionKind, settings: &AppSettings) -> ActionProfile {
     let locale = settings.language.clone();
-    let (name_key, icon): (&str, &str) = match kind {
-        QuickActionKind::DirectCopy => ("Str_QuickCopy", "\u{E8C8}"),
-        QuickActionKind::Cut => ("Str_QuickCut", "\u{E8C6}"),
-        QuickActionKind::Paste => ("Str_QuickPaste", "\u{E77F}"),
-        QuickActionKind::SelectAll => ("Str_QuickSelectAll", "\u{E8B3}"),
-        QuickActionKind::Browser => ("Str_QuickSearch", "\u{E721}"),
-        QuickActionKind::SimulateKey => ("Str_ActionSimulateKey", "\u{E765}"),
-    };
-    let prompt_format = if kind == QuickActionKind::SimulateKey {
+    let key_name = if kind == QuickActionKind::SimulateKey {
         settings
             .quick_actions
             .iter()
@@ -342,6 +346,19 @@ fn quick_profile(kind: QuickActionKind, settings: &AppSettings) -> ActionProfile
             .map(|q| q.key_name.clone())
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| "Enter".into())
+    } else {
+        String::new()
+    };
+    let (name_key, icon): (&str, &str) = match kind {
+        QuickActionKind::DirectCopy => ("Str_QuickCopy", "\u{E8C8}"),
+        QuickActionKind::Cut => ("Str_QuickCut", "\u{E8C6}"),
+        QuickActionKind::Paste => ("Str_QuickPaste", "\u{E77F}"),
+        QuickActionKind::SelectAll => ("Str_QuickSelectAll", "\u{E8B3}"),
+        QuickActionKind::Browser => ("Str_QuickSearch", "\u{E721}"),
+        QuickActionKind::SimulateKey => simulate_key_display(&key_name),
+    };
+    let prompt_format = if kind == QuickActionKind::SimulateKey {
+        key_name
     } else {
         String::new()
     };

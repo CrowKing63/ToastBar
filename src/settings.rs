@@ -1073,10 +1073,14 @@ fn draw_quick_row_controls(
     if quick.kind == QuickActionKind::SimulateKey {
         egui::ComboBox::from_id_salt("quick_simulate_key")
             .width(120.0)
-            .selected_text(quick.key_name.clone())
+            .selected_text(t(config::simulate_key_display(&quick.key_name).0))
             .show_ui(ui, |ui| {
                 for key in ["Enter", "Space", "Delete", "Backspace", "Escape", "Tab"] {
-                    ui.selectable_value(&mut quick.key_name, key.to_string(), key);
+                    ui.selectable_value(
+                        &mut quick.key_name,
+                        key.to_string(),
+                        t(config::simulate_key_display(key).0),
+                    );
                 }
             });
     }

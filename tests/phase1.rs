@@ -145,3 +145,30 @@ fn url_encode_handles_korean_and_ascii() {
     assert_eq!(toastbar::clipboard::url_encode("한글테스트"), "%ED%95%9C%EA%B8%80%ED%85%8C%EC%8A%A4%ED%8A%B8");
     assert_eq!(toastbar::clipboard::url_encode("a&b=c"), "a%26b%3Dc");
 }
+
+#[test]
+fn simulate_key_quick_profile_localizes_label_and_icon() {
+    let mut settings = AppSettings {
+        language: "ko".into(),
+        ..Default::default()
+    };
+    config::quick_entry(&mut settings, QuickActionKind::SimulateKey).enabled = true;
+    config::quick_entry(&mut settings, QuickActionKind::SimulateKey).key_name = "Space".into();
+    let profiles = config::effective_actions(&settings);
+    let sim = profiles
+        .iter()
+        .find(|p| p.result_action == "SimulateKey")
+        .expect("simulate key profile");
+    assert_eq!(sim.name, "스페이스");
+    assert_eq!(sim.icon, "\u{2423}");
+    assert_eq!(sim.prompt_format, "Space");
+
+    config::quick_entry(&mut settings, QuickActionKind::SimulateKey).key_name = "F13".into();
+    let profiles = config::effective_actions(&settings);
+    let sim = profiles
+        .iter()
+        .find(|p| p.result_action == "SimulateKey")
+        .expect("simulate key profile");
+    assert_eq!(sim.name, "키 시뮬레이션");
+    assert_eq!(sim.icon, "\u{E765}");
+}
