@@ -12,7 +12,6 @@ pub mod popup;
 pub mod settings;
 pub mod sounds;
 pub mod themes;
-pub mod trace;
 pub(crate) mod tray_icon_data;
 pub mod tray;
 pub mod triggers;

@@ -178,7 +178,6 @@ impl eframe::App for ProcessingApp {
             .ctx()
             .request_repaint_after(std::time::Duration::from_millis(50));
         if self.dismiss_path.exists() {
-            crate::trace::log("processing pill dismiss flag detected");
             let _ = std::fs::remove_file(&self.dismiss_path);
             self.close(root_ui);
             return;
@@ -187,12 +186,10 @@ impl eframe::App for ProcessingApp {
             return;
         }
         if self.started.elapsed().as_secs_f32() > 180.0 {
-            crate::trace::log("processing pill: timeout, closing");
             self.close(root_ui);
             return;
         }
         if root_ui.input(|input| input.key_pressed(Key::Escape)) {
-            crate::trace::log("processing pill escape pressed");
             self.close(root_ui);
             return;
         }

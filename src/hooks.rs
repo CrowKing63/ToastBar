@@ -3,7 +3,6 @@ use std::sync::mpsc::Sender;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use crate::trace;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
@@ -252,9 +251,6 @@ unsafe extern "system" fn mouse_hook_callback(
         let cx = unsafe { GetSystemMetrics(windows::Win32::UI::WindowsAndMessaging::SM_CXDOUBLECLK) };
         let cy = unsafe { GetSystemMetrics(windows::Win32::UI::WindowsAndMessaging::SM_CYDOUBLECLK) };
         let within = inside && elapsed <= double_time && dx <= cx && dy <= cy;
-        if trace::verbose() {
-            trace::log(format!("dbl chain: pt={pt:?} hwnd=0x{:X} root=0x{:X} inside={} within={} elapsed={}ms dx={} dy={} cx={} cy={} chain={}", hwnd.0 as usize, root.0 as usize, inside, within, elapsed, dx, dy, cx, cy, m.chain_count));
-        }
         m.chain_count = if within && m.chain_count < 3 {
             m.chain_count + 1
         } else {

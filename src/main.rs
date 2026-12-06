@@ -2,7 +2,7 @@
 
 use toastbar::{
     actions, automation, clipboard, config, dpapi, hooks, i18n, llm, overlay, popup, processing,
-    settings, sounds, trace, tray, triggers, updates,
+    settings, sounds, tray, triggers, updates,
 };
 
 use std::path::PathBuf;
@@ -68,11 +68,7 @@ fn read_state_optional<T: serde::de::DeserializeOwned>(args: &[String], name: &s
 }
 
 fn run_parent() {
-    trace::log("parent started");
-    let (mut settings, recovered) = config::load();
-    if recovered {
-        trace::log("settings recovered from corrupt file");
-    }
+    let (mut settings, _) = config::load();
     config::normalize(&mut settings);
     hooks::configure_hotkey(settings.hotkey_modifiers, settings.hotkey_virtual_key);
 
@@ -83,21 +79,9 @@ fn run_parent() {
 
     let (event_tx, event_rx) = std::sync::mpsc::channel::<hooks::TriggerEvent>();
     hooks::set_event_sender(event_tx);
-    match hooks::install() {
-        Ok(()) => trace::log("hooks installed"),
-        Err(e) => trace::log(format!("hook install failed: {e}")),
-    }
+    let _ = hooks::install();
 
-    let tray_icon = match tray::build() {
-        Ok(icon) => {
-            trace::log("tray icon registered");
-            Some(icon)
-        }
-        Err(e) => {
-            trace::log(format!("tray icon failed: {e}"));
-            None
-        }
-    };
+    let tray_icon = tray::build().ok();
 
     let pid = std::process::id();
     let state_path = std::env::temp_dir().join(format!("toastbar-overlay-state-{pid}.json"));
@@ -129,7 +113,6 @@ fn run_parent() {
     while !quit {
         if let Ok(result) = update_rx.try_recv() {
             if let Some(update) = result {
-                trace::log(format!("update available: {}", update.version));
                 if let Some(icon) = tray_icon.as_ref() {
                     let _ = icon.set_tooltip(Some(format!("ToastBar - update v{}", update.version)));
                 }
@@ -139,7 +122,6 @@ fn run_parent() {
         if let Some(c) = child.as_mut() {
             if let Ok(Some(status)) = c.try_wait() {
                 let code = status.code().unwrap_or(0);
-                trace::log(format!("overlay exited: {code}"));
                 child = None;
                 if code >= 100 && code < 200 {
                     let effective = config::effective_actions(&settings);
@@ -155,7 +137,6 @@ fn run_parent() {
                                 &settings,
                                 &llm_tx,
                                 index,
-                                point,
                                 anchor,
                                 &processing_state_path,
                                 &processing_dismiss_path,
@@ -177,16 +158,12 @@ fn run_parent() {
                 if let Ok(mt) = meta.modified() {
                     if mt != stamp {
                         last_settings_mtime = Some(mt);
-                        let (loaded, recovered) = config::load();
-                        if recovered {
-                            trace::log("settings recovered");
-                        }
+                        let (loaded, _) = config::load();
                         settings = loaded;
                         hooks::configure_hotkey(
                             settings.hotkey_modifiers,
                             settings.hotkey_virtual_key,
                         );
-                        trace::log("settings reloaded");
                     }
                 }
             }
@@ -195,13 +172,9 @@ fn run_parent() {
         if let Some(c) = settings_child.as_mut() {
             if let Ok(Some(_)) = c.try_wait() {
                 settings_child = None;
-                let (loaded, recovered) = config::load();
-                if recovered {
-                    trace::log("settings recovered");
-                }
+                let (loaded, _) = config::load();
                 settings = loaded;
                 hooks::configure_hotkey(settings.hotkey_modifiers, settings.hotkey_virtual_key);
-                trace::log("settings reloaded");
             }
         }
 
@@ -245,28 +218,16 @@ fn run_parent() {
         }
 
         while let Ok(event) = event_rx.try_recv() {
-            if trace::verbose() {
-                trace::log(format!("hook event: {event:?}"));
-            }
             match event {
                 hooks::TriggerEvent::Escape
                 | hooks::TriggerEvent::ClipboardShortcut
                 | hooks::TriggerEvent::RightClickDown => {
-                    if trace::verbose() {
-                        trace::log(format!("dismiss path: {event:?} child_present={}", child.is_some()));
-                    }
                     dismiss(&dismiss_path, &mut last_dismiss, child.is_some());
                     dismiss_processing_pill(&mut processing_child, &processing_dismiss_path);
                 }
                 hooks::TriggerEvent::MouseDown => {
                     let spawned_ms = spawned_at.elapsed().as_millis();
                     let since_trigger_ms = Instant::now().duration_since(last_trigger).as_millis();
-                    if trace::verbose() {
-                        trace::log(format!(
-                            "mousedown dismiss gate: child_present={} spawned_ms={spawned_ms} since_last_trigger_ms={since_trigger_ms}",
-                            child.is_some(),
-                        ));
-                    }
                     if child.is_some()
                         && spawned_ms > 300
                         && since_trigger_ms >= 600
@@ -276,18 +237,15 @@ fn run_parent() {
                         let _ = unsafe { GetCursorPos(&mut pos) };
                         match overlay_rect() {
                             Some(rect) => {
-                                trace::log(format!("mousedown dismiss: cursor={pos:?} overlay_rect={rect:?}"));
                                 if pos.x < rect.left
                                     || pos.x > rect.right
                                     || pos.y < rect.top
                                     || pos.y > rect.bottom
                                 {
-                                    trace::log("mousedown dismiss: cursor outside rect");
                                     dismiss(&dismiss_path, &mut last_dismiss, true);
                                 }
                             }
                             None => {
-                                trace::log("mousedown dismiss: overlay rect not found");
                                 dismiss(&dismiss_path, &mut last_dismiss, true);
                             }
                         }
@@ -333,14 +291,9 @@ fn run_parent() {
         }
     }
 
-    trace::log("parent exiting");
     if let Some(mut c) = settings_child.take() {
-        if let Err(e) = c.kill() {
-            trace::log(format!("settings child terminate failed: {e}"));
-        }
-        if let Err(e) = c.wait() {
-            trace::log(format!("settings child wait failed: {e}"));
-        }
+        let _ = c.kill();
+        let _ = c.wait();
     }
     hooks::uninstall();
     let _ = std::fs::remove_file(&state_path);
@@ -349,26 +302,20 @@ fn run_parent() {
     drop(tray_icon);
 }
 
-fn cursor_is_text_ish() -> (bool, bool, String) {
+fn cursor_is_text_ish() -> (bool, bool) {
     let mut info = CURSORINFO {
         cbSize: std::mem::size_of::<CURSORINFO>() as u32,
         ..Default::default()
     };
-    if let Err(e) = unsafe { GetCursorInfo(&mut info) } {
-        trace::log(format!("cursor gate: GetCursorInfo failed: {e}"));
-        return (false, false, format!("getcursorinfo_failed: {e}"));
+    if unsafe { GetCursorInfo(&mut info) }.is_err() {
+        return (false, false);
     }
     let showing = (info.flags.0 & CURSOR_SHOWING.0) == CURSOR_SHOWING.0;
     let ibeam = unsafe { LoadCursorW(None, IDC_IBEAM) }.ok();
     let arrow = unsafe { LoadCursorW(None, IDC_ARROW) }.ok();
     let ib_match = showing && ibeam.as_ref().map(|i| i == &info.hCursor).unwrap_or(false);
     let arrow_match = showing && arrow.as_ref().map(|i| i == &info.hCursor).unwrap_or(false);
-    let log = format!(
-        "cursor={:?} showing={} ib_match={} arrow_match={}",
-        info.hCursor, showing, ib_match, arrow_match,
-    );
-    trace::log(format!("cursor gate: {log}"));
-    (ib_match, arrow_match, log)
+    (ib_match, arrow_match)
 }
 
 fn point_is_text_target(p: Option<automation::PointElement>) -> bool {
@@ -406,9 +353,7 @@ fn handle_trigger(
     state_path: &std::path::Path,
     dismiss_path: &std::path::Path,
 ) {
-    trace::log(format!("trigger enter: event={event:?} child_present={}", child.is_some()));
     if child.is_some() {
-        trace::log("trigger bail: overlay already running");
         return;
     }
     let enabled = match event {
@@ -421,37 +366,25 @@ fn handle_trigger(
         hooks::TriggerEvent::CustomHotkey => true,
         _ => false,
     };
-    trace::log(format!("trigger settings gate: event={event:?} enabled={enabled}"));
     if !enabled {
         return;
     }
     let is_hotkey = matches!(event, hooks::TriggerEvent::CustomHotkey);
     let policy = triggers::ConditionPolicy::for_level(settings.trigger_sensitivity);
-    trace::log(format!(
-        "sensitivity: level={} hotkey_exempt={is_hotkey} policy={policy:?}",
-        settings.trigger_sensitivity
-    ));
     let now = Instant::now();
     let since_last = now.duration_since(*last_trigger).as_millis();
-    trace::log(format!("trigger debounce: since_last_trigger_ms={since_last}"));
     if since_last < 80 {
-        trace::log("trigger bail: debounced (<80ms since last trigger)");
         return;
     }
     *last_trigger = now;
     let since_dismiss = now.duration_since(*last_dismiss).as_millis();
-    trace::log(format!("trigger suppression: since_last_dismiss_ms={since_dismiss}"));
     if since_dismiss < 150 {
-        trace::log("trigger bail: suppressed (<150ms since last dismiss)");
         return;
     }
     if !is_hotkey {
-        trace::log(format!("cursor gate enter: event={event:?} point={:?}", cursor_point()));
-        let (ibeam, arrow, detail) = cursor_is_text_ish();
+        let (ibeam, arrow) = cursor_is_text_ish();
         let accepted = triggers::cursor_gate_accepts(&policy, ibeam, arrow);
-        trace::log(format!("cursor gate decision: event={event:?} accepted={accepted} ({detail})"));
         if !accepted {
-            trace::log(format!("cursor gate bail: event={event:?} cursor shape rejected at sensitivity level {}", settings.trigger_sensitivity));
             return;
         }
     }
@@ -460,51 +393,27 @@ fn handle_trigger(
     let capture = match automation::capture() {
         Some(c) => c,
         None => {
-            trace::log("capture failed: automation::capture() returned None");
             return;
         }
     };
-    trace::log(format!(
-        "capture: element={:?} class={:?} ctrl={} selected={:?} doc_len={} value_len={} selection_rect={:?} writable={} has_selection={}",
-        capture.element_name,
-        capture.class_name,
-        capture.control_type,
-        capture.selected_text,
-        capture.document_text.len(),
-        capture.value_text.len(),
-        capture.selection_rect,
-        capture.is_editable,
-        capture.has_selection,
-    ));
     let raw_point = cursor_point();
-    trace::log(format!("trigger point={raw_point:?}"));
     let point_info = automation::point_element(raw_point);
-    trace::log(format!("point_element: {point_info:?}"));
     if !is_hotkey {
         let point_text_like = point_is_text_target(point_info);
         let focused_has_text = !capture.selected_text.trim().is_empty()
             || !capture.value_text.trim().is_empty()
             || !capture.document_text.trim().is_empty();
-        trace::log(format!(
-            "point gate decision: point_text_like={point_text_like} focused_has_text={focused_has_text} point_required={} fallback={}",
-            policy.point_required, policy.focused_text_fallback
-        ));
         if !triggers::point_gate_accepts(&policy, point_text_like, focused_has_text) {
-            trace::log(format!("point gate bail: cursor is not over a text-like target ({point_info:?})"));
             return;
         }
     }
     let hwnd = unsafe { windows::Win32::UI::WindowsAndMessaging::WindowFromPoint(POINT { x: raw_point.0, y: raw_point.1 }) };
     let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
-    trace::log(format!("hwnd_null={} root_null={} hwnd_class={:?} root_class={:?}", hwnd.0.is_null(), root.0.is_null(), class_of(hwnd), class_of(root)));
     let selection_bounds = automation::selection_bounds();
     let verification = capture.has_selection || selection_bounds.is_some();
-    trace::log(format!("verification: has_selection={} selection_bounds={selection_bounds:?} => verification={}", capture.has_selection, verification));
     let focused_rect = automation::focused_element_rect();
-    trace::log(format!("focused_element_rect={focused_rect:?}"));
     let selection_rect = capture.selection_rect.map(|r| (r.left, r.top, r.right, r.bottom));
     let bounds = selection_rect.or_else(|| focused_rect.map(|r| (r.left, r.top, r.right, r.bottom)));
-    trace::log(format!("bounds fallback: selection_rect={selection_rect:?} focused_rect={focused_rect:?} -> bounds={bounds:?}"));
     let focused = Some(triggers::FocusInfo {
         control_type: automation::control_type_of(capture.control_type),
         writable: capture.is_editable,
@@ -513,26 +422,12 @@ fn handle_trigger(
         bounds,
     });
     let is_keyboard = matches!(event, hooks::TriggerEvent::KeyboardSelection | hooks::TriggerEvent::CustomHotkey | hooks::TriggerEvent::LongPress);
-    trace::log(format!(
-        "classify inputs: is_keyboard={} selection_intent=true verified={} point_control={:?} point_writable={:?} point_has_selection={:?} point_has_text_pattern={:?} point_parent={:?}",
-        is_keyboard,
-        verification,
-        point_info.map(|p| p.control_type),
-        point_info.map(|p| p.writable),
-        point_info.map(|p| p.has_selection),
-        point_info.map(|p| p.has_text_pattern),
-        point_info.and_then(|p| p.parent_control_type),
-    ));
     let decision = if is_hotkey {
         let decision = triggers::hotkey_decision(
             triggers::is_excluded(&class_of(hwnd), &class_of(root)),
             capture.is_editable,
             capture.has_selection,
         );
-        trace::log(format!(
-            "hotkey exempt: editable={} has_selection={} => {decision:?}",
-            capture.is_editable, capture.has_selection
-        ));
         decision
     } else {
         triggers::classify(
@@ -552,32 +447,19 @@ fn handle_trigger(
             point_info.and_then(|p| p.parent_control_type),
         )
     };
-    trace::log(format!(
-        "trigger verdict: event={event:?} decision={decision:?} hwnd_class={:?} root_class={:?}",
-        class_of(hwnd),
-        class_of(root),
-    ));
     if decision.case == triggers::TriggerCase::Unsupported {
-        trace::log("trigger bail: decision=Unsupported");
         return;
     }
     let effective = config::effective_actions(settings);
     let allow_llm = !settings.encrypted_api_key.is_empty();
     let actions = visible_actions(&effective, allow_llm, decision);
-    trace::log(format!(
-        "visible_actions: count={} names={:?}",
-        actions.len(),
-        actions.iter().map(|(_, a)| a.name.clone()).collect::<Vec<_>>(),
-    ));
     if actions.is_empty() {
-        trace::log("trigger bail: no visible actions");
         return;
     }
     *last_capture = Some(capture);
     *child = spawn_overlay(state_path, dismiss_path, &actions, raw_point, settings.overlay_icon_only, settings.theme);
     *visible = actions.into_iter().map(|(i, _)| i).collect();
     *spawned_at = Instant::now();
-    trace::log(format!("overlay spawn requested: visible={visible:?} child_set={}", child.is_some()));
 }
 
 fn visible_actions(
@@ -588,10 +470,6 @@ fn visible_actions(
     let mut out = Vec::new();
     for (index, action) in actions.iter().enumerate() {
         let visible = actions::is_visible(action, decision.is_editable, decision.has_text, allow_llm);
-        trace::log(format!(
-            "action filter: idx={} name={:?} is_editable={} has_text={} allow_llm={} visible={}",
-            index, action.name, decision.is_editable, decision.has_text, allow_llm, visible,
-        ));
         if visible {
             out.push((index, action.clone()));
         }
@@ -674,37 +552,23 @@ fn spawn_overlay(
         width,
         theme,
     };
-    trace::log(format!("spawn_overlay: point={point:?} width={width_i} x={x} y={y} buttons={}", buttons.len()));
     let _ = std::fs::remove_file(dismiss_path);
     let json = serde_json::to_string(&state).unwrap_or_default();
     if std::fs::write(state_path, json).is_err() {
-        trace::log("spawn_overlay: failed to write state json");
         return None;
     }
     let exe = match std::env::current_exe() {
         Ok(p) => p,
-        Err(e) => {
-            trace::log(format!("spawn_overlay: current_exe failed: {e}"));
-            return None;
-        }
+        Err(_) => return None,
     };
-    match Command::new(exe)
+    Command::new(exe)
         .arg("--overlay")
         .arg("--state")
         .arg(state_path)
         .arg("--dismiss")
         .arg(dismiss_path)
         .spawn()
-    {
-        Ok(child) => {
-            trace::log(format!("spawn_overlay: child spawned pid={:?} state={state_path:?} dismiss={dismiss_path:?}", child.id()));
-            Some(child)
-        }
-        Err(e) => {
-            trace::log(format!("spawn_overlay: spawn failed: {e}"));
-            None
-        }
-    }
+        .ok()
 }
 
 fn spawn_child(mode: &str, args: &[String]) -> Option<Child> {
@@ -724,7 +588,6 @@ fn execute(
     settings: &config::AppSettings,
     llm_tx: &std::sync::mpsc::Sender<LlmOutcome>,
     index: usize,
-    point: (i32, i32),
     anchor: (i32, i32, i32, i32),
     processing_state_path: &std::path::Path,
     processing_dismiss_path: &std::path::Path,
@@ -788,18 +651,15 @@ fn execute(
                 processing_dismiss_path,
                 processing_child,
             );
-            trace::log(format!("LLM request dispatched: {}", action.name));
             return true;
         }
     }
-    trace::log(format!("executed {} point={:?}", action.name, point));
     false
 }
 
 fn dismiss_processing_pill(child: &mut Option<Child>, path: &std::path::Path) {
     if child.is_some() {
         let _ = std::fs::write(path, "1");
-        trace::log("processing pill dismiss: flag written");
     }
 }
 
@@ -820,7 +680,6 @@ fn retire_processing_pill(child: &mut Option<Child>, path: &std::path::Path) {
     }
     if let Some(mut c) = child.take() {
         let _ = c.kill();
-        trace::log("processing pill: exit wait timed out, killed");
     }
 }
 
@@ -864,18 +723,10 @@ fn spawn_processing_pill(
                     dismiss_path.to_string_lossy().into_owned(),
                 ],
             );
-            match child {
-                Some(c) => {
-                    *processing_child = Some(c);
-                    trace::log("processing pill spawned");
-                }
-                None => trace::log("processing pill spawn failed"),
+            if let Some(c) = child {
+                *processing_child = Some(c);
             }
-        } else {
-            trace::log("processing pill state write failed");
         }
-    } else {
-        trace::log("processing pill state serialize failed");
     }
 }
 
@@ -889,7 +740,6 @@ fn show_error_popup(
         Ok(_) => return,
         Err(e) => e,
     };
-    trace::log(format!("LLM failed: {error}"));
     if popup_child.is_some() {
         return;
     }
@@ -953,15 +803,9 @@ fn show_error_popup(
                 "--popup",
                 &[String::from("--state"), popup_path.to_string_lossy().into_owned()],
             );
-            match child {
-                Some(c) => {
-                    *popup_child = Some(c);
-                    trace::log("LLM error popup opened");
-                }
-                None => trace::log("LLM error popup spawn failed"),
+            if let Some(c) = child {
+                *popup_child = Some(c);
             }
-        } else {
-            trace::log("LLM error popup state write failed");
         }
     }
 }
@@ -974,10 +818,7 @@ fn apply_llm_result(
 ) {
     let text = match outcome.text {
         Ok(text) => text,
-        Err(error) => {
-            trace::log(format!("LLM failed: {error}"));
-            return;
-        }
+        Err(_) => return,
     };
     let effective = config::effective_actions(settings);
     let action = match effective.get(outcome.action_index) {
@@ -987,11 +828,9 @@ fn apply_llm_result(
     match action.action_type() {
         actions::ActionType::Replace => {
             automation::replace_selection(&text);
-            trace::log("LLM Replace applied");
         }
         actions::ActionType::Copy => {
             clipboard::copy_to_clipboard(&text);
-            trace::log("LLM result copied");
         }
         _ => {
             if popup_child.is_some() {
@@ -1057,15 +896,9 @@ fn apply_llm_result(
                         "--popup",
                         &[String::from("--state"), popup_path.to_string_lossy().into_owned()],
                     );
-                    match child {
-                        Some(c) => {
-                            *popup_child = Some(c);
-                            trace::log("LLM popup opened");
-                        }
-                        None => trace::log("LLM popup spawn failed"),
+                    if let Some(c) = child {
+                        *popup_child = Some(c);
                     }
-                } else {
-                    trace::log("LLM popup state write failed");
                 }
             }
         }
@@ -1074,11 +907,9 @@ fn apply_llm_result(
 
 fn dismiss(path: &std::path::Path, last_dismiss: &mut Instant, overlay_running: bool) {
     if !overlay_running {
-        trace::log("dismiss: skipped (no overlay running)");
         return;
     }
     let _ = std::fs::write(path, "1");
-    trace::log("dismiss: flag written");
     *last_dismiss = Instant::now();
 }
 

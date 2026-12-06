@@ -96,10 +96,6 @@ mod win32_dwm {
 }
 
 pub fn run_overlay(state: OverlayState, dismiss_path: std::path::PathBuf) -> i32 {
-    crate::trace::log(format!(
-        "overlay spawned width={:.1} buttons={} dismiss_exists={}",
-        state.width, state.buttons.len(), dismiss_path.exists()
-    ));
     let vb = ViewportBuilder::default()
         .with_title("ToastBar action bar")
         .with_decorations(false)
@@ -141,7 +137,6 @@ pub fn run_overlay(state: OverlayState, dismiss_path: std::path::PathBuf) -> i32
         }),
     );
     let code = *exit_code.lock().unwrap();
-    crate::trace::log(format!("overlay closed code={code}"));
     code
 }
 
@@ -264,7 +259,6 @@ impl eframe::App for OverlayApp {
         self.configure_window();
         root_ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
         if self.dismiss_path.exists() {
-            crate::trace::log("dismiss flag detected");
             let _ = std::fs::remove_file(&self.dismiss_path);
             self.close(root_ui, 0);
             return;
@@ -273,7 +267,6 @@ impl eframe::App for OverlayApp {
             return;
         }
         if root_ui.input(|i| i.key_pressed(Key::Escape)) {
-            crate::trace::log("escape pressed");
             self.close(root_ui, 0);
             return;
         }
@@ -328,10 +321,6 @@ impl eframe::App for OverlayApp {
         let total = widths.iter().sum::<f32>() + gap * (buttons.len().saturating_sub(1) as f32);
         let desired = total + 24.0;
         if (desired - self.state.width).abs() > 0.5 {
-            crate::trace::log(format!(
-                "overlay self-resize: {:.1} -> {:.1}",
-                self.state.width, desired
-            ));
             self.resize_window(desired);
             root_ui.ctx().request_repaint();
         }
@@ -402,7 +391,6 @@ impl eframe::App for OverlayApp {
         }
 
         if let Some(index) = picked {
-            crate::trace::log(format!("button picked: {index}"));
             self.close(root_ui, 100 + index as i32);
         }
     }
