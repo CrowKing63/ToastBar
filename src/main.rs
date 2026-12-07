@@ -94,9 +94,11 @@ fn run_parent() {
     let processing_dismiss_path = std::env::temp_dir().join(format!("toastbar-processing-dismiss-{pid}.flag"));
     let (llm_tx, llm_rx) = std::sync::mpsc::channel::<LlmOutcome>();
     let (update_tx, update_rx) = std::sync::mpsc::channel::<Option<updates::PendingUpdate>>();
-    std::thread::spawn(move || {
-        let _ = update_tx.send(updates::check(env!("CARGO_PKG_VERSION")));
-    });
+    if !config::is_packaged() {
+        std::thread::spawn(move || {
+            let _ = update_tx.send(updates::check(env!("CARGO_PKG_VERSION")));
+        });
+    }
 
     let mut pending_update: Option<updates::PendingUpdate> = None;
     let mut child: Option<Child> = None;
