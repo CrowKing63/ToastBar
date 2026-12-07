@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use toastbar::{
-    actions, automation, clipboard, config, dpapi, hooks, i18n, llm, overlay, popup, processing,
-    settings, sounds, tray, triggers, updates,
+    actions, automation, clipboard, config, dpapi, hooks, i18n, instance, llm, overlay, popup,
+    processing, settings, sounds, tray, triggers, updates,
 };
 
 use std::path::PathBuf;
@@ -46,6 +46,9 @@ fn main() {
         let dismiss = arg_value(&args, "--dismiss").unwrap_or_default();
         processing::run_processing(state, PathBuf::from(dismiss));
         std::process::exit(0);
+    }
+    if !instance::acquire(args.iter().any(|a| a == "--restart")) {
+        return;
     }
     run_parent();
 }
@@ -271,7 +274,7 @@ fn run_parent() {
         if restart_plain {
             restart_plain = false;
             if let Ok(exe) = std::env::current_exe() {
-                let _ = Command::new(exe).spawn();
+                let _ = Command::new(exe).arg("--restart").spawn();
             }
             quit = true;
         }

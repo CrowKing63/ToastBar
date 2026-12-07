@@ -5,6 +5,7 @@ pub mod config;
 pub mod dpapi;
 pub mod hooks;
 pub mod i18n;
+pub mod instance;
 pub mod llm;
 pub mod overlay;
 pub mod processing;
