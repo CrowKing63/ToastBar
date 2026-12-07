@@ -105,6 +105,7 @@
   "Str_TrayTooltip": "ToastBar - テキスト AI アシスタント",
   "Str_TraySettings": "設定",
   "Str_TrayRestart": "再起動",
+  "Str_TrayUpdate": "アップデート",
   "Str_TrayExit": "終了",
   "Str_UpdateBalloonTitle": "ToastBar が更新されました",
   "Str_UpdateBalloonMsg": "バージョン {0} がダウンロードされました。ToastBar を再起動して適用してください。",

@@ -84,7 +84,7 @@ fn run_parent() {
     hooks::set_event_sender(event_tx);
     let _ = hooks::install();
 
-    let tray_icon = tray::build().ok();
+    let mut tray_icon = tray::Tray::build(&settings.language).ok();
 
     let pid = std::process::id();
     let state_path = std::env::temp_dir().join(format!("toastbar-overlay-state-{pid}.json"));
@@ -111,16 +111,11 @@ fn run_parent() {
     let mut quit = false;
     let mut show_settings = false;
     let mut apply_update = false;
-    let mut restart_plain = false;
 
     while !quit {
-        if let Ok(result) = update_rx.try_recv() {
-            if let Some(update) = result {
-                if let Some(icon) = tray_icon.as_ref() {
-                    let _ = icon.set_tooltip(Some(format!("ToastBar - update v{}", update.version)));
-                }
-                pending_update = Some(update);
-            }
+        if let Ok(Some(update)) = update_rx.try_recv() {
+            pending_update = Some(update);
+            refresh_tray(&mut tray_icon, &settings, &pending_update);
         }
         if let Some(c) = child.as_mut() {
             if let Ok(Some(status)) = c.try_wait() {
@@ -167,6 +162,7 @@ fn run_parent() {
                             settings.hotkey_modifiers,
                             settings.hotkey_virtual_key,
                         );
+                        refresh_tray(&mut tray_icon, &settings, &pending_update);
                     }
                 }
             }
@@ -178,6 +174,7 @@ fn run_parent() {
                 let (loaded, _) = config::load();
                 settings = loaded;
                 hooks::configure_hotkey(settings.hotkey_modifiers, settings.hotkey_virtual_key);
+                refresh_tray(&mut tray_icon, &settings, &pending_update);
             }
         }
 
@@ -270,20 +267,16 @@ fn run_parent() {
             }
         }
 
-        tray::pump(&mut quit, &mut show_settings, &mut restart_plain, &mut apply_update);
-        if restart_plain {
-            restart_plain = false;
-            if let Ok(exe) = std::env::current_exe() {
-                let _ = Command::new(exe).arg("--restart").spawn();
-            }
-            quit = true;
-        }
+        tray::pump(&mut quit, &mut show_settings, &mut apply_update);
         if apply_update {
             apply_update = false;
-            if let Some(update) = pending_update.take() {
-                if updates::apply(&update) {
-                    quit = true;
-                }
+            let applied = match pending_update.as_ref() {
+                Some(update) => updates::apply(update),
+                None => false,
+            };
+            if applied {
+                pending_update = None;
+                quit = true;
             }
         }
         if show_settings {
@@ -914,6 +907,19 @@ fn dismiss(path: &std::path::Path, last_dismiss: &mut Instant, overlay_running: 
     }
     let _ = std::fs::write(path, "1");
     *last_dismiss = Instant::now();
+}
+
+fn refresh_tray(
+    handle: &mut Option<tray::Tray>,
+    settings: &config::AppSettings,
+    pending: &Option<updates::PendingUpdate>,
+) {
+    if let Some(t) = handle {
+        t.apply_text(
+            &settings.language,
+            pending.as_ref().map(|u| u.version.as_str()),
+        );
+    }
 }
 
 fn cursor_point() -> (i32, i32) {

@@ -104,6 +104,7 @@
   "Str_TrayTooltip": "ToastBar - 文本 AI 助手",
   "Str_TraySettings": "设置",
   "Str_TrayRestart": "重启",
+  "Str_TrayUpdate": "更新",
   "Str_TrayExit": "退出",
   "Str_UpdateBalloonTitle": "ToastBar 已更新",
   "Str_UpdateBalloonMsg": "版本 {0} 已下载完成。请重启 ToastBar 以应用更新。",

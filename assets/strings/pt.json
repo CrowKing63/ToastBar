@@ -104,6 +104,7 @@
   "Str_TrayTooltip": "ToastBar - Assistente de texto com IA",
   "Str_TraySettings": "Configurações",
   "Str_TrayRestart": "Reiniciar",
+  "Str_TrayUpdate": "Atualizar",
   "Str_TrayExit": "Sair",
   "Str_UpdateBalloonTitle": "ToastBar atualizado",
   "Str_UpdateBalloonMsg": "A versão {0} foi baixada. Reinicie o ToastBar para aplicar.",

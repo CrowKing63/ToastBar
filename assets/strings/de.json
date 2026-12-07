@@ -104,6 +104,7 @@
   "Str_TrayTooltip": "ToastBar - Text-KI-Assistent",
   "Str_TraySettings": "Einstellungen",
   "Str_TrayRestart": "Neu starten",
+  "Str_TrayUpdate": "Aktualisieren",
   "Str_TrayExit": "Beenden",
   "Str_UpdateBalloonTitle": "ToastBar aktualisiert",
   "Str_UpdateBalloonMsg": "Version {0} wurde heruntergeladen. Starte ToastBar neu, um die Aktualisierung anzuwenden.",

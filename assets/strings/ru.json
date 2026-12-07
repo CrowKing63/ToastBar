@@ -104,6 +104,7 @@
   "Str_TrayTooltip": "ToastBar - текстовый ИИ-ассистент",
   "Str_TraySettings": "Настройки",
   "Str_TrayRestart": "Перезапустить",
+  "Str_TrayUpdate": "Обновить",
   "Str_TrayExit": "Выход",
   "Str_UpdateBalloonTitle": "ToastBar обновлён",
   "Str_UpdateBalloonMsg": "Версия {0} загружена. Перезапустите ToastBar для применения обновления.",
