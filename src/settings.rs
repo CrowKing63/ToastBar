@@ -706,38 +706,40 @@ impl SettingsApp {
             });
             let enabled = self.settings.popup_auto_close_enabled;
             form_row(ui, &pal, t("Str_PopupAutoCloseSeconds"), |ui| {
-                ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
-                    let slider =
-                        egui::Slider::new(&mut self.settings.popup_auto_close_seconds, 1..=120);
-                    if enabled {
-                        let _ = ui.add(slider);
-                    } else {
-                        let _ = ui.add_enabled(false, slider);
-                    }
-                    ui.add_space(8.0);
-                    let badge = format!("{}s", self.settings.popup_auto_close_seconds);
-                    let badge_galley = ui.painter().layout_no_wrap(
-                        badge,
-                        FontId::new(12.0, FontFamily::Monospace),
-                        pal.text,
-                    );
-                    let (_id, badge_rect) =
-                        ui.allocate_space(egui::vec2(badge_galley.size().x + 16.0, 24.0));
-                    ui.painter()
-                        .rect_filled(badge_rect, CornerRadius::same(4), pal.input);
-                    ui.painter().rect_stroke(
-                        badge_rect,
-                        CornerRadius::same(4),
-                        Stroke::new(1.0, pal.border),
-                        egui::epaint::StrokeKind::Middle,
-                    );
-                    let badge_pos = egui::pos2(
-                        badge_rect.center().x - badge_galley.size().x / 2.0,
-                        badge_rect.center().y - badge_galley.size().y / 2.0,
-                    );
-                    ui.painter()
-                        .galley(badge_pos, badge_galley, self.pal.text_secondary);
-                });
+                let badge = format!("{}s", self.settings.popup_auto_close_seconds);
+                let badge_galley = ui.painter().layout_no_wrap(
+                    badge,
+                    FontId::new(12.0, FontFamily::Monospace),
+                    pal.text,
+                );
+                let badge_w = badge_galley.size().x + 16.0;
+                let (_id, badge_rect) = ui.allocate_space(egui::vec2(badge_w, 24.0));
+                ui.painter()
+                    .rect_filled(badge_rect, CornerRadius::same(4), pal.input);
+                ui.painter().rect_stroke(
+                    badge_rect,
+                    CornerRadius::same(4),
+                    Stroke::new(1.0, pal.border),
+                    egui::epaint::StrokeKind::Middle,
+                );
+                let badge_pos = egui::pos2(
+                    badge_rect.center().x - badge_galley.size().x / 2.0,
+                    badge_rect.center().y - badge_galley.size().y / 2.0,
+                );
+                ui.painter()
+                    .galley(badge_pos, badge_galley, self.pal.text_secondary);
+                ui.add_space(8.0);
+                let old_slider_width = ui.spacing().slider_width;
+                ui.spacing_mut().slider_width = ui.available_width().max(60.0);
+                let slider =
+                    egui::Slider::new(&mut self.settings.popup_auto_close_seconds, 1..=120)
+                        .show_value(false);
+                if enabled {
+                    let _ = ui.add(slider);
+                } else {
+                    let _ = ui.add_enabled(false, slider);
+                }
+                ui.spacing_mut().slider_width = old_slider_width;
             });
         });
     }

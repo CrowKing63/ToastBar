@@ -161,7 +161,7 @@ fn simulate_key_quick_profile_localizes_label_and_icon() {
         .iter()
         .find(|p| p.result_action == "SimulateKey")
         .expect("simulate key profile");
-    assert_eq!(sim.name, "스페이스");
+    assert_eq!(sim.name, "Space");
     assert_eq!(sim.icon, "\u{2423}");
     assert_eq!(sim.prompt_format, "Space");
 
