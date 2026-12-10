@@ -20,6 +20,7 @@
   "Str_EnableSoundEffects": "Воспроизводить тихие звуки при открытии и действиях",
   "Str_SelectionBehavior": "Поведение при выделении",
   "Str_AutoCopyOnSelection": "Автоматически читать выделенный текст при перетаскивании (нужно для мгновенных действий ИИ)",
+  "Str_Behavior": "Поведение",
   "Str_Appearance": "Внешний вид",
   "Str_Theme": "Тема",
   "Str_ThemeDark": "Тёмная",

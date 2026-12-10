@@ -20,6 +20,7 @@
   "Str_EnableSoundEffects": "Reproducir sonidos sutiles al abrir y al realizar acciones",
   "Str_SelectionBehavior": "Comportamiento de selección",
   "Str_AutoCopyOnSelection": "Leer automáticamente el texto seleccionado al arrastrar (necesario para acciones de IA instantáneas)",
+  "Str_Behavior": "Comportamiento",
   "Str_Appearance": "Apariencia",
   "Str_Theme": "Tema",
   "Str_ThemeDark": "Oscuro",

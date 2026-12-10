@@ -20,6 +20,7 @@
   "Str_EnableSoundEffects": "Beim Öffnen und bei Aktionen leise Töne abspielen",
   "Str_SelectionBehavior": "Auswahlverhalten",
   "Str_AutoCopyOnSelection": "Markierten Text beim Ziehen automatisch lesen (für sofortige KI-Aktionen erforderlich)",
+  "Str_Behavior": "Verhalten",
   "Str_Appearance": "Darstellung",
   "Str_Theme": "Design",
   "Str_ThemeDark": "Dunkel",

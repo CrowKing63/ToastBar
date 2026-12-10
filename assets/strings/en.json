@@ -21,6 +21,7 @@
   "Str_EnableSoundEffects": "Play subtle sounds on popup and action",
   "Str_SelectionBehavior": "Selection Behavior",
   "Str_AutoCopyOnSelection": "Automatically read selected text on drag (required for instant LLM actions)",
+  "Str_Behavior": "Behavior",
   "Str_Appearance": "Appearance",
   "Str_Theme": "Theme",
   "Str_ThemeDark": "Dark",

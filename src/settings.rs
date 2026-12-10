@@ -305,13 +305,12 @@ impl SettingsApp {
     fn section_titles(&self) -> Vec<String> {
         let locale = self.settings.language.clone();
         vec![
-            i18n::text(&locale, "Str_ApiSettings"),
-            i18n::text(&locale, "Str_Appearance"),
             i18n::text(&locale, "Str_General"),
-            i18n::text(&locale, "Str_ResultPopup"),
+            i18n::text(&locale, "Str_Behavior"),
+            i18n::text(&locale, "Str_Appearance"),
             i18n::text(&locale, "Str_QuickActions"),
             i18n::text(&locale, "Str_AiActions"),
-            i18n::text(&locale, "Str_ActionPack"),
+            i18n::text(&locale, "Str_ApiSettings"),
         ]
     }
     fn draw_sidebar(&mut self, ui: &mut egui::Ui) {
@@ -478,8 +477,9 @@ impl SettingsApp {
                 );
             });
         });
+        self.draw_popup(ui);
     }
-    fn draw_behavior(&mut self, ui: &mut egui::Ui) {
+    fn draw_general(&mut self, ui: &mut egui::Ui) {
         let locale = self.settings.language.clone();
         let t = |key: &str| i18n::text(&locale, key);
         let pal = self.pal;
@@ -528,20 +528,54 @@ impl SettingsApp {
                     t("Str_EnableSoundEffects").to_string(),
                 );
             });
-            ui.add_space(4.0);
-            let separator_rect = ui.available_rect_before_wrap();
-            ui.painter().line_segment(
-                [separator_rect.left_top(), separator_rect.right_top()],
-                Stroke::new(1.0, pal.border),
-            );
             ui.add_space(10.0);
-            ui.label(
-                RichText::new(t("Str_PopupTriggers"))
-                    .size(13.0)
-                    .strong()
-                    .color(pal.text),
-            );
-            ui.add_space(8.0);
+            form_row(ui, &pal, t("Str_KeyboardShortcut"), |ui| {
+                let capturing = self.capturing_hotkey;
+                let hotkey_text = if capturing {
+                    "Press a key…".to_string()
+                } else {
+                    self.hotkey_label()
+                };
+                let font_color = if capturing { pal.on_accent } else { pal.text };
+                let clear_resp = ui.add(
+                    egui::Button::new(RichText::new(t("Str_Clear")).size(13.0).color(pal.text))
+                        .fill(pal.button)
+                        .corner_radius(CornerRadius::same(18))
+                        .stroke(Stroke::new(1.0, pal.border))
+                        .min_size(egui::vec2(70.0, 36.0)),
+                );
+                if clear_resp.clicked() {
+                    self.settings.hotkey_modifiers = 0;
+                    self.settings.hotkey_virtual_key = 0;
+                    self.capturing_hotkey = false;
+                }
+                ui.add_space(6.0);
+                let resp = ui.add(
+                    egui::Button::new(
+                        RichText::new(hotkey_text)
+                            .family(FontFamily::Monospace)
+                            .size(13.0)
+                            .color(font_color),
+                    )
+                    .fill(if capturing { pal.accent } else { pal.input })
+                    .corner_radius(CornerRadius::same(18))
+                    .stroke(Stroke::new(1.0, pal.border))
+                    .min_size(egui::vec2(150.0, 36.0)),
+                );
+                if resp.clicked() {
+                    self.capturing_hotkey = true;
+                }
+                let _ = resp.on_hover_text(t("Str_HotkeyKeyboxTooltip"));
+            });
+        });
+        self.draw_action_pack(ui);
+    }
+    fn draw_triggers(&mut self, ui: &mut egui::Ui) {
+        let locale = self.settings.language.clone();
+        let t = |key: &str| i18n::text(&locale, key);
+        let pal = self.pal;
+
+        section_card(ui, &pal, t("Str_PopupTriggers"), |ui| {
             form_row(ui, &pal, t("Str_TriggerDrag"), |ui| {
                 let _ = toggle(
                     &pal,
@@ -621,47 +655,9 @@ impl SettingsApp {
                     });
                 });
             });
-            ui.add_space(10.0);
-            form_row(ui, &pal, t("Str_KeyboardShortcut"), |ui| {
-                let capturing = self.capturing_hotkey;
-                let hotkey_text = if capturing {
-                    "Press a key…".to_string()
-                } else {
-                    self.hotkey_label()
-                };
-                let font_color = if capturing { pal.on_accent } else { pal.text };
-                let clear_resp = ui.add(
-                    egui::Button::new(RichText::new(t("Str_Clear")).size(13.0).color(pal.text))
-                        .fill(pal.button)
-                        .corner_radius(CornerRadius::same(18))
-                        .stroke(Stroke::new(1.0, pal.border))
-                        .min_size(egui::vec2(70.0, 36.0)),
-                );
-                if clear_resp.clicked() {
-                    self.settings.hotkey_modifiers = 0;
-                    self.settings.hotkey_virtual_key = 0;
-                    self.capturing_hotkey = false;
-                }
-                ui.add_space(6.0);
-                let resp = ui.add(
-                    egui::Button::new(
-                        RichText::new(hotkey_text)
-                            .family(FontFamily::Monospace)
-                            .size(13.0)
-                            .color(font_color),
-                    )
-                    .fill(if capturing { pal.accent } else { pal.input })
-                    .corner_radius(CornerRadius::same(18))
-                    .stroke(Stroke::new(1.0, pal.border))
-                    .min_size(egui::vec2(150.0, 36.0)),
-                );
-                if resp.clicked() {
-                    self.capturing_hotkey = true;
-                }
-                let _ = resp.on_hover_text(t("Str_HotkeyKeyboxTooltip"));
-            });
         });
     }
+
     fn draw_popup(&mut self, ui: &mut egui::Ui) {
         let locale = self.settings.language.clone();
         let t = |key: &str| i18n::text(&locale, key);
@@ -1614,13 +1610,13 @@ impl eframe::App for SettingsApp {
             })
             .show(&mut content_ui, |ui| {
                 match active {
-                    0 => self.draw_api(ui),
-                    1 => self.draw_appearance(ui),
-                    2 => self.draw_behavior(ui),
-                    3 => self.draw_popup(ui),
-                    4 => self.draw_quick_actions(ui),
-                    5 => self.draw_ai_actions(ui),
-                    _ => self.draw_action_pack(ui),
+                    0 => self.draw_general(ui),
+                    1 => self.draw_triggers(ui),
+                    2 => self.draw_appearance(ui),
+                    3 => self.draw_quick_actions(ui),
+                    4 => self.draw_ai_actions(ui),
+                    5 => self.draw_api(ui),
+                    _ => self.draw_general(ui),
                 }
                 ui.add_space(10.0);
             });
