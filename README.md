@@ -5,6 +5,10 @@
 ToastBar is a lightweight Windows tray app that pops up an AI-powered action bar whenever you select text, letting you translate, summarize, rewrite, search, or run any custom prompt in one click, right where you're working.
 
 <p align="center">
+  <a href="https://apps.microsoft.com/detail/9P70G14963BX"><img src="https://img.shields.io/badge/Microsoft%20Store-Get%20it%20Free-0078D4?style=flat-square" alt="Microsoft Store" /></a>
+</p>
+
+<p align="center">
   <img src="docs/assets/toastbar-demo.gif" alt="ToastBar action bar popping up above selected text in a text editor" width="560">
 </p>
 
@@ -73,9 +77,8 @@ A **Trigger sensitivity** setting tunes how eagerly the bar appears: Strict leve
 
 ### Download
 
-Grab the latest release from the [Releases](../../releases) page.
-
-- **Installer**: Run `ToastBar-<version>-Setup.exe` - installs per-user to `%LocalAppData%\ToastBar` with an uninstaller. The app checks for new releases on startup and can update itself silently (no restart prompt, no UAC).
+- **Microsoft Store**: [Get it on Microsoft Store](https://apps.microsoft.com/detail/9P70G14963BX) - updates are handled automatically by the Store.
+- **Installer**: Grab the latest release from the [Releases](../../releases) page and run `ToastBar-<version>-Setup.exe` - installs per-user to `%LocalAppData%\ToastBar` with an uninstaller. The app checks for new releases on startup and can update itself silently (no restart prompt, no UAC).
 - **Portable**: Extract the zip and run `ToastBar.exe` directly - no installation required. Settings (`settings.json`) are stored in the same folder as the executable, so deleting the folder removes the app and all of its settings.
 
 
