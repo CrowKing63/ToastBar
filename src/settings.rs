@@ -1017,6 +1017,12 @@ fn section_card(
 
 const FORM_ROW_H: f32 = 40.0;
 
+const LABEL_COL_W: f32 = 250.0;
+
+const LABEL_GAP: f32 = 12.0;
+
+const FORM_CONTENT_MIN_W: f32 = 100.0;
+
 fn form_row(
     ui: &mut egui::Ui,
     pal: &themes::Palette,
@@ -1026,8 +1032,21 @@ fn form_row(
     ui.scope(|ui| {
         ui.set_max_height(FORM_ROW_H);
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            ui.label(RichText::new(text).size(13.0).color(pal.text_secondary));
-            ui.add_space(12.0);
+            let col_w = LABEL_COL_W
+                .min(ui.available_width() - LABEL_GAP - FORM_CONTENT_MIN_W)
+                .max(0.0);
+            let cell_rect = egui::Rect::from_min_size(
+                ui.cursor().min,
+                egui::vec2(col_w, ui.available_height()),
+            );
+            let mut label_ui = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(cell_rect)
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            label_ui.label(RichText::new(text).size(13.0).color(pal.text_secondary));
+            ui.advance_cursor_after_rect(cell_rect);
+            ui.add_space(LABEL_GAP);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 add(ui);
             });
