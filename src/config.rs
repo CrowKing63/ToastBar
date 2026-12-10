@@ -63,6 +63,17 @@ pub const QUICK_KINDS: [QuickActionKind; 6] = [
     QuickActionKind::SimulateKey,
 ];
 
+pub const MAX_SIMULATE_KEYS: usize = 4;
+
+pub const SIMULATE_KEY_NAMES: [&str; 6] = [
+    "Enter",
+    "Space",
+    "Delete",
+    "Backspace",
+    "Escape",
+    "Tab",
+];
+
 fn default_quick_key_name() -> String {
     "Enter".into()
 }
@@ -275,6 +286,15 @@ pub fn normalize(settings: &mut AppSettings) {
         settings.popup_auto_close_seconds = 20;
     }
     settings.trigger_sensitivity = settings.trigger_sensitivity.clamp(1, 5);
+    let mut simulate_seen = 0usize;
+    settings.quick_actions.retain(|quick| {
+        if quick.kind == QuickActionKind::SimulateKey {
+            simulate_seen += 1;
+            simulate_seen <= MAX_SIMULATE_KEYS
+        } else {
+            true
+        }
+    });
     for action in settings.actions.iter_mut() {
         action.requires_selection = Some(true);
         action.clean_output = true;
@@ -324,6 +344,20 @@ pub fn quick_entry(settings: &mut AppSettings, kind: QuickActionKind) -> &mut Qu
         .unwrap()
 }
 
+pub fn next_simulate_key_name(settings: &AppSettings) -> String {
+    SIMULATE_KEY_NAMES
+        .iter()
+        .find(|name| {
+            !settings.quick_actions.iter().any(|q| {
+                q.kind == QuickActionKind::SimulateKey
+                    && q.key_name.eq_ignore_ascii_case(name)
+            })
+        })
+        .copied()
+        .unwrap_or(SIMULATE_KEY_NAMES[0])
+        .to_string()
+}
+
 pub fn simulate_key_display(name: &str) -> (&'static str, &'static str) {
     match name.trim().to_ascii_lowercase().as_str() {
         "enter" | "return" => ("Str_KeyEnter", "\u{21B5}"),
@@ -337,7 +371,6 @@ pub fn simulate_key_display(name: &str) -> (&'static str, &'static str) {
 }
 
 fn quick_profile(kind: QuickActionKind, settings: &AppSettings) -> ActionProfile {
-    let locale = settings.language.clone();
     let key_name = if kind == QuickActionKind::SimulateKey {
         settings
             .quick_actions
@@ -349,16 +382,21 @@ fn quick_profile(kind: QuickActionKind, settings: &AppSettings) -> ActionProfile
     } else {
         String::new()
     };
+    quick_profile_with_key(kind, &key_name, settings)
+}
+
+fn quick_profile_with_key(kind: QuickActionKind, key_name: &str, settings: &AppSettings) -> ActionProfile {
+    let locale = settings.language.clone();
     let (name_key, icon): (&str, &str) = match kind {
         QuickActionKind::DirectCopy => ("Str_QuickCopy", "\u{E8C8}"),
         QuickActionKind::Cut => ("Str_QuickCut", "\u{E8C6}"),
         QuickActionKind::Paste => ("Str_QuickPaste", "\u{E77F}"),
         QuickActionKind::SelectAll => ("Str_QuickSelectAll", "\u{E8B3}"),
         QuickActionKind::Browser => ("Str_QuickSearch", "\u{E721}"),
-        QuickActionKind::SimulateKey => simulate_key_display(&key_name),
+        QuickActionKind::SimulateKey => simulate_key_display(key_name),
     };
     let prompt_format = if kind == QuickActionKind::SimulateKey {
-        key_name
+        key_name.to_string()
     } else {
         String::new()
     };
@@ -379,7 +417,24 @@ fn quick_profile(kind: QuickActionKind, settings: &AppSettings) -> ActionProfile
 pub fn effective_actions(settings: &AppSettings) -> Vec<ActionProfile> {
     let mut out = Vec::new();
     for kind in QUICK_KINDS {
-        if settings.quick_actions.iter().any(|q| q.kind == kind && q.enabled) {
+        if kind == QuickActionKind::SimulateKey {
+            for quick in settings
+                .quick_actions
+                .iter()
+                .filter(|q| q.kind == kind && q.enabled)
+            {
+                let key_name = if quick.key_name.trim().is_empty() {
+                    "Enter"
+                } else {
+                    quick.key_name.trim()
+                };
+                out.push(quick_profile_with_key(kind, key_name, settings));
+            }
+        } else if settings
+            .quick_actions
+            .iter()
+            .any(|q| q.kind == kind && q.enabled)
+        {
             out.push(quick_profile(kind, settings));
         }
     }
@@ -552,6 +607,7 @@ pub fn import_actions(json: &str, replace: bool, settings: &mut AppSettings) -> 
     let mut ai_imported = Vec::new();
     let mut quick_kinds = HashSet::new();
     let mut simulate_key_name = String::new();
+    let mut pack_simulate: Vec<QuickActionConfig> = Vec::new();
     let mut names = HashSet::new();
     for action in raw {
         let name = action.name.trim().to_string();
@@ -575,13 +631,17 @@ pub fn import_actions(json: &str, replace: bool, settings: &mut AppSettings) -> 
             }
         }
     }
+    let from_pack = pack_quick.is_some();
     if let Some(entries) = pack_quick {
         for entry in entries {
-            if entry.enabled {
-                quick_kinds.insert(entry.kind.action_type());
-                if entry.kind == QuickActionKind::SimulateKey && !entry.key_name.trim().is_empty() {
-                    simulate_key_name = entry.key_name.trim().to_string();
+            if entry.kind == QuickActionKind::SimulateKey {
+                let enabled = entry.enabled;
+                pack_simulate.push(entry);
+                if enabled {
+                    quick_kinds.insert(super::actions::ActionType::SimulateKey);
                 }
+            } else if entry.enabled {
+                quick_kinds.insert(entry.kind.action_type());
             }
         }
     }
@@ -591,9 +651,23 @@ pub fn import_actions(json: &str, replace: bool, settings: &mut AppSettings) -> 
     if replace {
         settings.actions = ai_imported;
         for kind in QUICK_KINDS {
+            if kind == QuickActionKind::SimulateKey {
+                continue;
+            }
             let entry = quick_entry(settings, kind);
             entry.enabled = quick_kinds.contains(&kind.action_type());
-            if kind == QuickActionKind::SimulateKey && !simulate_key_name.is_empty() {
+        }
+        if from_pack {
+            settings
+                .quick_actions
+                .retain(|q| q.kind != QuickActionKind::SimulateKey);
+            for entry in pack_simulate.into_iter().take(MAX_SIMULATE_KEYS) {
+                settings.quick_actions.push(entry);
+            }
+        } else {
+            let entry = quick_entry(settings, QuickActionKind::SimulateKey);
+            entry.enabled = quick_kinds.contains(&super::actions::ActionType::SimulateKey);
+            if !simulate_key_name.is_empty() {
                 entry.key_name = simulate_key_name.clone();
             }
         }
@@ -605,12 +679,50 @@ pub fn import_actions(json: &str, replace: bool, settings: &mut AppSettings) -> 
             }
         }
         for kind in QUICK_KINDS {
+            if kind == QuickActionKind::SimulateKey {
+                continue;
+            }
             if quick_kinds.contains(&kind.action_type()) {
                 let entry = quick_entry(settings, kind);
                 entry.enabled = true;
-                if kind == QuickActionKind::SimulateKey && !simulate_key_name.is_empty() {
-                    entry.key_name = simulate_key_name.clone();
+            }
+        }
+        if from_pack {
+            let mut count = settings
+                .quick_actions
+                .iter()
+                .filter(|q| q.kind == QuickActionKind::SimulateKey)
+                .count();
+            for entry in pack_simulate {
+                if count >= MAX_SIMULATE_KEYS {
+                    break;
                 }
+                if !entry.enabled {
+                    continue;
+                }
+                let key_name = entry.key_name.trim().to_string();
+                if key_name.is_empty() {
+                    continue;
+                }
+                let duplicate = settings.quick_actions.iter().any(|q| {
+                    q.kind == QuickActionKind::SimulateKey
+                        && q.key_name.eq_ignore_ascii_case(&key_name)
+                });
+                if duplicate {
+                    continue;
+                }
+                settings.quick_actions.push(QuickActionConfig {
+                    kind: QuickActionKind::SimulateKey,
+                    enabled: true,
+                    key_name,
+                });
+                count += 1;
+            }
+        } else if quick_kinds.contains(&super::actions::ActionType::SimulateKey) {
+            let entry = quick_entry(settings, QuickActionKind::SimulateKey);
+            entry.enabled = true;
+            if !simulate_key_name.is_empty() {
+                entry.key_name = simulate_key_name.clone();
             }
         }
     }

@@ -1,5 +1,7 @@
 use toastbar::actions::{self, ActionType};
-use toastbar::config::{self, ActionProfile, AppSettings, ButtonDisplayMode, QuickActionKind};
+use toastbar::config::{
+    self, ActionProfile, AppSettings, ButtonDisplayMode, QuickActionConfig, QuickActionKind,
+};
 use toastbar::triggers::{self, ConditionPolicy, ControlType, FocusInfo, TriggerCase};
 
 fn action(name: &str, result: &str, requires: Option<bool>) -> ActionProfile {
@@ -171,4 +173,80 @@ fn simulate_key_quick_profile_localizes_label_and_icon() {
         .expect("simulate key profile");
     assert_eq!(sim.name, "키 시뮬레이션");
     assert_eq!(sim.icon, "\u{E765}");
+}
+
+#[test]
+fn multiple_simulate_key_entries() {
+    let mut settings = AppSettings::default();
+    assert_eq!(settings.quick_actions.len(), 6);
+    assert_eq!(config::next_simulate_key_name(&settings), "Space");
+
+    for _ in 0..3 {
+        settings.quick_actions.push(QuickActionConfig {
+            kind: QuickActionKind::SimulateKey,
+            enabled: true,
+            key_name: config::next_simulate_key_name(&settings),
+        });
+    }
+    assert_eq!(config::next_simulate_key_name(&settings), "Escape");
+    config::normalize(&mut settings);
+    let sims: Vec<(&str, bool)> = settings
+        .quick_actions
+        .iter()
+        .filter(|q| q.kind == QuickActionKind::SimulateKey)
+        .map(|q| (q.key_name.as_str(), q.enabled))
+        .collect();
+    assert_eq!(
+        sims,
+        [("Enter", false), ("Space", true), ("Delete", true), ("Backspace", true)]
+    );
+
+    let profiles = config::effective_actions(&settings);
+    let sim_profiles: Vec<&ActionProfile> = profiles
+        .iter()
+        .filter(|p| p.result_action == "SimulateKey")
+        .collect();
+    let names: Vec<&str> = sim_profiles
+        .iter()
+        .map(|p| p.prompt_format.as_str())
+        .collect();
+    assert_eq!(names, ["Space", "Delete", "Backspace"]);
+}
+
+#[test]
+fn import_pack_with_multiple_simulate_keys() {
+    let mut settings = AppSettings::default();
+    let pack = r#"{"quick_actions":[
+        {"Kind":"Browser","Enabled":true,"KeyName":""},
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Enter"},
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Space"},
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Delete"}
+    ],"actions":[]}"#;
+    config::import_actions(pack, true, &mut settings).unwrap();
+    let sims: Vec<String> = settings
+        .quick_actions
+        .iter()
+        .filter(|q| q.kind == QuickActionKind::SimulateKey)
+        .map(|q| q.key_name.clone())
+        .collect();
+    assert_eq!(sims, ["Enter", "Space", "Delete"]);
+    assert!(config::quick_entry(&mut settings, QuickActionKind::Browser).enabled);
+
+    let mut settings2 = AppSettings::default();
+    let pack2 = r#"{"quick_actions":[
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Enter"},
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Space"},
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Delete"},
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Backspace"},
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Escape"},
+        {"Kind":"SimulateKey","Enabled":true,"KeyName":"Tab"}
+    ],"actions":[]}"#;
+    config::import_actions(pack2, false, &mut settings2).unwrap();
+    let sims2: Vec<String> = settings2
+        .quick_actions
+        .iter()
+        .filter(|q| q.kind == QuickActionKind::SimulateKey)
+        .map(|q| q.key_name.clone())
+        .collect();
+    assert_eq!(sims2, ["Enter", "Space", "Delete", "Backspace"]);
 }

@@ -726,9 +726,42 @@ impl SettingsApp {
         let pal = self.pal;
 
         section_card(ui, &pal, t("Str_QuickActions"), |ui| {
-            for quick in &mut self.settings.quick_actions {
-                draw_quick_row(ui, &pal, quick, &t);
+            let mut remove: Option<usize> = None;
+            let count = self.settings.quick_actions.len();
+            for index in 0..count {
+                draw_quick_row(ui, &pal, &mut self.settings, index, &t, &mut remove);
                 ui.add_space(8.0);
+            }
+            if let Some(index) = remove {
+                self.settings.quick_actions.remove(index);
+            }
+            let simulate_count = self
+                .settings
+                .quick_actions
+                .iter()
+                .filter(|q| q.kind == QuickActionKind::SimulateKey)
+                .count();
+            if simulate_count < config::MAX_SIMULATE_KEYS {
+                ui.add_space(2.0);
+                let add_resp = ui.add(
+                    egui::Button::new(
+                        RichText::new(t("Str_AddQuickKey"))
+                            .size(13.0)
+                            .color(pal.text),
+                    )
+                    .fill(pal.button)
+                    .corner_radius(CornerRadius::same(18))
+                    .stroke(Stroke::new(1.0, pal.border))
+                    .min_size(egui::vec2(84.0, 32.0)),
+                );
+                if add_resp.clicked() {
+                    let key_name = config::next_simulate_key_name(&self.settings);
+                    self.settings.quick_actions.push(QuickActionConfig {
+                        kind: QuickActionKind::SimulateKey,
+                        enabled: true,
+                        key_name,
+                    });
+                }
             }
         });
     }
@@ -1038,10 +1071,14 @@ fn toggle(
 fn draw_quick_row(
     ui: &mut egui::Ui,
     pal: &themes::Palette,
-    quick: &mut QuickActionConfig,
+    settings: &mut AppSettings,
+    index: usize,
     t: &dyn Fn(&str) -> String,
+    remove: &mut Option<usize>,
 ) {
-    let (name_key, desc_key): (&str, &str) = match quick.kind {
+    let kind = settings.quick_actions[index].kind;
+    let key_name = settings.quick_actions[index].key_name.clone();
+    let (name_key, desc_key): (&str, &str) = match kind {
         QuickActionKind::DirectCopy => ("Str_QuickCopy", "Str_ActionDirectCopyTooltip"),
         QuickActionKind::Cut => ("Str_QuickCut", "Str_ActionCutTooltip"),
         QuickActionKind::Paste => ("Str_QuickPaste", "Str_ActionPasteTooltip"),
@@ -1049,14 +1086,19 @@ fn draw_quick_row(
         QuickActionKind::Browser => ("Str_QuickSearch", "Str_ActionBrowserTooltip"),
         QuickActionKind::SimulateKey => ("Str_ActionSimulateKey", "Str_QuickSimulateKeyDesc"),
     };
+    let title = if kind == QuickActionKind::SimulateKey {
+        t(config::simulate_key_display(&key_name).0)
+    } else {
+        t(name_key)
+    };
     ui.scope(|ui| {
         ui.set_max_height(FORM_ROW_H);
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            ui.label(RichText::new(t(name_key)).size(13.0).color(pal.text));
+            ui.label(RichText::new(title).size(13.0).color(pal.text));
             ui.add_space(12.0);
             ui.label(RichText::new(t(desc_key)).size(11.0).color(pal.text_secondary));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                draw_quick_row_controls(ui, pal, quick, t, name_key);
+                draw_quick_row_controls(ui, pal, settings, index, t, name_key, remove);
             });
         });
     });
@@ -1065,17 +1107,21 @@ fn draw_quick_row(
 fn draw_quick_row_controls(
     ui: &mut egui::Ui,
     pal: &themes::Palette,
-    quick: &mut QuickActionConfig,
+    settings: &mut AppSettings,
+    index: usize,
     t: &dyn Fn(&str) -> String,
     name_key: &str,
+    remove: &mut Option<usize>,
 ) {
+    let quick = &mut settings.quick_actions[index];
     let _ = toggle(pal, ui, &mut quick.enabled, t(name_key));
     if quick.kind == QuickActionKind::SimulateKey {
-        egui::ComboBox::from_id_salt("quick_simulate_key")
+        ui.add_space(4.0);
+        egui::ComboBox::from_id_salt(format!("quick_simulate_key_{index}"))
             .width(120.0)
             .selected_text(t(config::simulate_key_display(&quick.key_name).0))
             .show_ui(ui, |ui| {
-                for key in ["Enter", "Space", "Delete", "Backspace", "Escape", "Tab"] {
+                for key in config::SIMULATE_KEY_NAMES {
                     ui.selectable_value(
                         &mut quick.key_name,
                         key.to_string(),
@@ -1083,6 +1129,19 @@ fn draw_quick_row_controls(
                     );
                 }
             });
+        ui.add_space(4.0);
+        if icon_button(
+            ui,
+            true,
+            "\u{E74D}",
+            pal.error_container,
+            pal.on_error_container,
+            None,
+        )
+        .clicked()
+        {
+            *remove = Some(index);
+        }
     }
 }
 
