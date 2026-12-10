@@ -22,15 +22,15 @@ ToastBar watches your mouse and keyboard globally and shows a floating action ba
 |---------|----------------|
 | **Mouse drag** | Click and drag to select text anywhere on screen. When you release the mouse button, ToastBar reads the selection and shows the action bar. |
 | **Double-click** | Double-click a word in a text field. ToastBar detects the word selection and shows the action bar. |
-| **Keyboard selection** | Select text with **Shift + arrow keys**, **Shift + Home/End/Page Up/Down**, or **Ctrl+A**. ToastBar shows the action bar when you release Shift. |
+| **Keyboard selection** | Select text with **Shift + arrow keys**, **Shift + Home/End/Page Up/Down**, or **Ctrl+A**. The bar appears as soon as you release the selection keys. |
 | **Custom hotkey** | Press your configured shortcut (set in Settings) to trigger the bar for whatever text is currently selected. |
 | **Long press** | Hold the left mouse button (300 ms or more) without dragging in a text field. The action bar appears with clipboard/paste actions available. |
 
-Click any action button to run it. Dismiss with **Esc**, a **right-click**, or clicking outside the bar.
+Click any action button to run it. Dismiss with **Esc**, a **right-click**, a clipboard shortcut (**Ctrl+C/X/V**), or clicking outside the bar.
 
 The triggers can be toggled one by one in Settings. Actions are filtered at runtime: LLM actions stay hidden until an API key is saved, and write actions (Paste/Cut/etc.) only appear in editable controls.
 
-A **Trigger sensitivity** setting tunes how eagerly the bar appears: Strict levels only pop up on verified text selections, while Relaxed levels also react to focused fields and a broader set of controls.
+A **Trigger sensitivity** setting tunes how eagerly the bar appears across five levels (Minimum → Maximum): strict levels only pop up on confirmed selections in editable controls, while relaxed levels also react to focused text fields and a broader set of controls.
 
 ---
 
@@ -44,7 +44,7 @@ A **Trigger sensitivity** setting tunes how eagerly the bar appears: Strict leve
 | Source | **Open source** (MIT) | Closed |
 | AI provider | **Any OpenAI-compatible API** | Proprietary |
 | Custom prompts | **Unlimited** | Limited |
-| Local models | **Yes** (Ollama, LM Studio) | No |
+| Local models | **Yes** (Ollama, LM Studio, llama.cpp, vLLM) | No |
 | Platform | Windows 10/11 | Windows |
 
 ---
@@ -53,17 +53,19 @@ A **Trigger sensitivity** setting tunes how eagerly the bar appears: Strict leve
 
 - **Instant action bar** - select any text anywhere on Windows and get a floating pill menu above your cursor
 - **Multiple trigger methods** - mouse drag, double-click, keyboard selection (Shift+arrows / Ctrl+A), long-press, or a custom hotkey
-- **Adjustable trigger sensitivity** - five levels from Strict (verified selections only) to Relaxed (focused fields, broader controls)
+- **Adjustable trigger sensitivity** - five levels from Minimum (confirmed selections in editable fields only) to Maximum (a focused text element alone is enough)
 - **AI actions** - Replace, Copy to clipboard, or Popup with AI-generated results
+- **Processing indicator** - a small "Processing…" pill shows while an AI call is running
 - **Utility actions** - Copy, Cut, Paste, key simulation, and Google Search without any AI calls
 - **Keyboard-friendly** - works with Shift+arrow key selection and Ctrl+A; Paste/Cut automatically hidden in read-only contexts
-- **Bring your own model** - works with OpenAI, OpenRouter (including free models), Ollama, LM Studio, or any OpenAI-compatible endpoint
+- **Sound effects** - a short confirmation sound when actions complete (toggle in Settings)
+- **Bring your own model** - ten built-in presets (OpenRouter including free models, OpenAI, Groq, Google Gemini, DeepSeek, Mistral, Ollama, LM Studio, llama.cpp, vLLM) or any custom OpenAI-compatible endpoint
 - **Custom prompts** - add, edit, and reorder AI actions with your own templates using `{text}` as a placeholder
 - **Quick actions** - toggleable clipboard/utility buttons on the bar (Copy, Cut, Paste, Select All, Search, Simulate Key)
 - **Action packs** - import/export your action sets as a single JSON file
 - **Themes and locales** - Dark / Light / System (follows Windows) themes with a lavender accent, and a localized UI in 10 languages
 - **Custom hotkey** - configure any key combination (e.g. Ctrl+Shift+Space) in Settings to trigger the bar on demand
-- **Privacy** - API keys encrypted with Windows DPAPI; fully offline with local models (Ollama / LM Studio)
+- **Privacy** - API keys encrypted with Windows DPAPI; fully offline with local models (Ollama / LM Studio / llama.cpp / vLLM)
 - **Self-updating installer** - startup checks for new releases and can apply them silently (no restart prompt, no UAC)
 - **Windows-managed startup** - packaged builds use Windows' own Startup Apps settings instead of the registry Run key (installer and portable builds use the HKCU Run key)
 
@@ -78,7 +80,7 @@ A **Trigger sensitivity** setting tunes how eagerly the bar appears: Strict leve
 ### Download
 
 - **Microsoft Store**: [Get it on Microsoft Store](https://apps.microsoft.com/detail/9P70G14963BX) - updates are handled automatically by the Store.
-- **Installer**: Grab the latest release from the [Releases](../../releases) page and run `ToastBar-<version>-Setup.exe` - installs per-user to `%LocalAppData%\ToastBar` with an uninstaller. The app checks for new releases on startup and can update itself silently (no restart prompt, no UAC).
+- **Installer**: Grab the latest release from the [Releases](https://github.com/CrowKing63/ToastBar/releases) page and run `ToastBar-<version>-Setup.exe` - installs per-user to `%LocalAppData%\ToastBar` with an uninstaller. The app checks for new releases on startup and can update itself silently (no restart prompt, no UAC).
 - **Portable**: Extract the zip and run `ToastBar.exe` directly - no installation required. Settings (`settings.json`) are stored in the same folder as the executable, so deleting the folder removes the app and all of its settings.
 
 
@@ -101,10 +103,16 @@ Select **OpenRouter** as the provider and use `openrouter/free` as the model nam
 
 | Provider | Base URL | Notes |
 |---|---|---|
+| OpenRouter (default) | `https://openrouter.ai/api/v1` | Free tier available |
 | OpenAI | `https://api.openai.com/v1` | Requires paid key |
-| OpenRouter | `https://openrouter.ai/api/v1` | Free tier available |
+| Groq | `https://api.groq.com/openai/v1` | |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/` | |
+| DeepSeek | `https://api.deepseek.com/v1` | |
+| Mistral | `https://api.mistral.ai/v1` | |
 | Ollama (local) | `http://localhost:11434/v1` | No API key needed |
-| LM Studio | `http://localhost:1234/v1` | No API key needed |
+| LM Studio (local) | `http://localhost:1234/v1` | No API key needed |
+| llama.cpp (local) | `http://localhost:8080/v1` | No API key needed |
+| vLLM (local) | `http://localhost:8000/v1` | No API key needed |
 | Any other | custom URL | Must be OpenAI-compatible |
 
 ### Action Types
@@ -119,7 +127,7 @@ Select **OpenRouter** as the provider and use `openrouter/free` as the model nam
 | `Paste` | Pastes clipboard at cursor - no AI |
 | `Browser` | Opens Google Search with selected text - no AI |
 | `SimulateKey` | Presses a key at the cursor - key name set in the Prompt field (see below) - no AI |
-| `SelectAll` | Selects all text in the focused control (Ctrl+A), then re-shows the action bar so you can act on the full selection - no AI |
+| `SelectAll` | Selects all text in the focused control (Ctrl+A) - no AI |
 
 #### SimulateKey - supported key names
 
@@ -175,12 +183,13 @@ export LIB="<MSVC>/lib/x64;<MSVC>/lib/onecore/x64"
 
 The same executable switches mode by argument:
 
-- no argument: parent process — tray icon, global hooks, trigger classifier and action executor
-- `--overlay`: transparent action-bar child, state passed via `--state <json>`
+- no argument: parent process — tray icon, global hooks, trigger classifier and action executor; `--restart` retries the single-instance lock for up to 5 s instead of exiting immediately (manual use)
+- `--overlay`: transparent action-bar child, state passed via `--state <json>`, dismissed by writing to the `--dismiss <path>` flag file
 - `--settings`: settings window child
 - `--popup`: result popup child, state passed via `--state <json>`
+- `--processing`: processing-pill child, state passed via `--state <json>`, dismissed via `--dismiss <path>`
 
-Child exit code `100 + index` selects an action; `42` means quit the parent.
+The overlay child's exit code `100 + index` selects the action at visible position `index`; any other exit code just closes the bar.
 
 ### Packaging
 
@@ -195,6 +204,7 @@ The installer output is `dist/ToastBar-<version>-Setup.exe`; the portable zip is
 ### Verification scripts
 
 - `tools/phase1_e2e.py`: synthetic SendInput against Notepad, asserts trigger→overlay→Copy. It injects global input; run it only when you are at the desktop and ready to watch.
+- `tools/check_comments.py`: comment-style linter for the repo's source files.
 
 See `docs/rust-rewrite-spec.md` for the full design, decisions and verified results.
 
