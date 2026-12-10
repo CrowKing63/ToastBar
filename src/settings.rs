@@ -561,42 +561,54 @@ impl SettingsApp {
                     t("Str_TriggerKeyboard").to_string(),
                 );
             });
-            form_row(ui, &pal, t("Str_TriggerSensitivity"), |ui| {
-                let options = vec![
-                    (1u8, t("Str_SensitivityMinimum")),
-                    (2u8, t("Str_SensitivityStrict")),
-                    (3u8, t("Str_SensitivityStandard")),
-                    (4u8, t("Str_SensitivityRelaxed")),
-                    (5u8, t("Str_SensitivityMaximum")),
-                ];
-                let tooltips = vec![
-                    t("Str_SensitivityMinimumDesc"),
-                    t("Str_SensitivityStrictDesc"),
-                    t("Str_SensitivityStandardDesc"),
-                    t("Str_SensitivityRelaxedDesc"),
-                    t("Str_SensitivityMaximumDesc"),
-                ];
-                draw_segmented(
-                    ui,
-                    &pal,
-                    options,
-                    tooltips,
-                    &mut self.settings.trigger_sensitivity,
-                );
-            });
-            let sensitivity_desc = match self.settings.trigger_sensitivity {
-                1 => t("Str_SensitivityMinimumDesc"),
-                2 => t("Str_SensitivityStrictDesc"),
-                3 => t("Str_SensitivityStandardDesc"),
-                4 => t("Str_SensitivityRelaxedDesc"),
-                _ => t("Str_SensitivityMaximumDesc"),
+            let sensitivity_short = match self.settings.trigger_sensitivity {
+                1 => t("Str_SensitivityShort1"),
+                2 => t("Str_SensitivityShort2"),
+                3 => t("Str_SensitivityShort3"),
+                4 => t("Str_SensitivityShort4"),
+                _ => t("Str_SensitivityShort5"),
             };
-            ui.label(
-                RichText::new(sensitivity_desc)
-                    .size(12.0)
-                    .color(pal.text_secondary),
-            );
-            ui.add_space(4.0);
+            let options = vec![
+                (1u8, t("Str_SensitivityMinimum")),
+                (2u8, t("Str_SensitivityStrict")),
+                (3u8, t("Str_SensitivityStandard")),
+                (4u8, t("Str_SensitivityRelaxed")),
+                (5u8, t("Str_SensitivityMaximum")),
+            ];
+            let tooltips = vec![
+                t("Str_SensitivityMinimumDesc"),
+                t("Str_SensitivityStrictDesc"),
+                t("Str_SensitivityStandardDesc"),
+                t("Str_SensitivityRelaxedDesc"),
+                t("Str_SensitivityMaximumDesc"),
+            ];
+            ui.scope(|ui| {
+                ui.set_max_height(FORM_ROW_H);
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(t("Str_TriggerSensitivity"))
+                            .size(13.0)
+                            .color(pal.text_secondary),
+                    );
+                    ui.add_space(10.0);
+                    ui.label(
+                        RichText::new(sensitivity_short)
+                            .size(11.0)
+                            .color(pal.text_secondary),
+                    );
+                    ui.add_space(12.0);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        draw_segmented(
+                            ui,
+                            &pal,
+                            options,
+                            tooltips,
+                            &mut self.settings.trigger_sensitivity,
+                        );
+                    });
+                });
+            });
+            ui.add_space(10.0);
             form_row(ui, &pal, t("Str_KeyboardShortcut"), |ui| {
                 let capturing = self.capturing_hotkey;
                 let hotkey_text = if capturing {
