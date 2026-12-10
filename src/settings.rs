@@ -88,7 +88,6 @@ struct SettingsApp {
     status: String,
     status_kind: StatusKind,
     status_time: Option<std::time::Instant>,
-    pack_path: String,
     new_action_name: String,
     new_action_icon: String,
     applied_theme: Theme,
@@ -97,6 +96,21 @@ struct SettingsApp {
     last_saved: AppSettings,
     dirty_since: Option<std::time::Instant>,
     api_key_focused: bool,
+}
+
+fn pick_action_pack_file() -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new()
+        .add_filter("Action Pack", &["json"])
+        .set_title("Select action pack file")
+        .pick_file()
+}
+
+fn pick_action_pack_save_file() -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new()
+        .add_filter("Action Pack", &["json"])
+        .set_title("Save action pack")
+        .set_file_name("actions.json")
+        .save_file()
 }
 
 impl SettingsApp {
@@ -113,7 +127,6 @@ impl SettingsApp {
             status: String::new(),
             status_kind: StatusKind::None,
             status_time: None,
-            pack_path: String::new(),
             new_action_name: String::new(),
             new_action_icon: String::new(),
             applied_theme,
@@ -896,73 +909,65 @@ impl SettingsApp {
         let pal = self.pal;
 
         section_card(ui, &pal, t("Str_ActionPack"), |ui| {
-            form_row(ui, &pal, t("Str_ActionPack"), |ui| {
-                TextEdit::singleline(&mut self.pack_path)
-                    .font(FontId::new(11.0, FontFamily::Monospace))
-                    .desired_width(f32::INFINITY)
-                    .ui(ui);
-            });
             ui.scope(|ui| {
                 ui.set_max_height(FORM_ROW_H);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let replace_resp = ui.add(    
                     egui::Button::new(    
-                        RichText::new(format!("{} (replace)", t("Str_Import")))    
+                        RichText::new(t("Str_ActionReplace"))    
                             .size(13.0)    
                             .color(pal.text),    
                     )    
                     .fill(pal.button)    
                     .corner_radius(CornerRadius::same(18))    
                     .stroke(Stroke::new(1.0, pal.border))    
-                    .min_size(egui::vec2(96.0, 36.0)),    
+                    .min_size(egui::vec2(0.0, 36.0)),    
                 );    
                 if replace_resp.clicked() {    
-                    self.import_pack(true);    
+                    if let Some(path) = pick_action_pack_file() {    
+                        self.import_pack(true, &path);    
+                    }    
                 }    
                 let merge_resp = ui.add(    
                     egui::Button::new(    
-                        RichText::new(format!("{} (merge)", t("Str_Import")))    
+                        RichText::new(t("Str_ImportMerge"))    
                             .size(13.0)    
                             .color(pal.text),    
                     )    
                     .fill(pal.button)    
                     .corner_radius(CornerRadius::same(18))    
                     .stroke(Stroke::new(1.0, pal.border))    
-                    .min_size(egui::vec2(92.0, 36.0)),    
+                    .min_size(egui::vec2(0.0, 36.0)),    
                 );    
                 if merge_resp.clicked() {    
-                    self.import_pack(false);    
+                    if let Some(path) = pick_action_pack_file() {    
+                        self.import_pack(false, &path);    
+                    }    
                 }    
                 let export_resp = ui.add(    
                     egui::Button::new(RichText::new(t("Str_Export")).size(13.0).color(pal.text))    
                         .fill(pal.button)    
                         .corner_radius(CornerRadius::same(18))    
                         .stroke(Stroke::new(1.0, pal.border))    
-                        .min_size(egui::vec2(68.0, 36.0)),    
+                        .min_size(egui::vec2(0.0, 36.0)),    
                 );    
                 if export_resp.clicked() {    
-                    self.export_pack();    
+                    if let Some(path) = pick_action_pack_save_file() {    
+                        self.export_pack(&path);    
+                    }    
                 }    
                 });
             });
         });
     }
-    fn export_pack(&mut self) {
-        if self.pack_path.trim().is_empty() {
-            self.set_status(StatusKind::Error, "Action pack path is required".into());
-            return;
-        }
-        match std::fs::write(&self.pack_path, config::export_actions(&self.settings)) {
+    fn export_pack(&mut self, path: &std::path::Path) {
+        match std::fs::write(path, config::export_actions(&self.settings)) {
             Ok(()) => self.set_status(StatusKind::Success, "Action pack exported".into()),
             Err(e) => self.set_status(StatusKind::Error, format!("Export failed: {e}")),
         }
     }
-    fn import_pack(&mut self, replace: bool) {
-        if self.pack_path.trim().is_empty() {
-            self.set_status(StatusKind::Error, "Action pack path is required".into());
-            return;
-        }
-        match std::fs::read_to_string(&self.pack_path) {
+    fn import_pack(&mut self, replace: bool, path: &std::path::Path) {
+        match std::fs::read_to_string(path) {
             Ok(json) => match config::import_actions(&json, replace, &mut self.settings) {
                 Ok(()) => self.set_status(
                     StatusKind::Success,
