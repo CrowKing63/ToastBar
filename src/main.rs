@@ -94,6 +94,8 @@ fn run_parent() {
     let processing_dismiss_path = std::env::temp_dir().join(format!("toastbar-processing-dismiss-{pid}.flag"));
     let (llm_tx, llm_rx) = std::sync::mpsc::channel::<LlmOutcome>();
     let (update_tx, update_rx) = std::sync::mpsc::channel::<Option<updates::PendingUpdate>>();
+    let (trigger_tx, trigger_rx) = std::sync::mpsc::channel::<Option<TriggerOutcome>>();
+    let mut trigger_inflight = false;
     if !config::is_packaged() {
         std::thread::spawn(move || {
             let _ = update_tx.send(updates::check(env!("CARGO_PKG_VERSION")));
@@ -219,6 +221,18 @@ fn run_parent() {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
 
+        while let Ok(outcome) = trigger_rx.try_recv() {
+            trigger_inflight = false;
+            if let Some(o) = outcome {
+                last_capture = Some(o.capture);
+                visible = o.visible;
+                spawned_at = Instant::now();
+                if let Some(c) = o.child {
+                    child = Some(c);
+                }
+            }
+        }
+
         while let Ok(event) = event_rx.try_recv() {
             match event {
                 hooks::TriggerEvent::Escape
@@ -257,12 +271,11 @@ fn run_parent() {
                 event => handle_trigger(
                     event,
                     &settings,
-                    &mut child,
-                    &mut visible,
-                    &mut last_capture,
+                    child.is_some(),
+                    &mut trigger_inflight,
+                    &trigger_tx,
                     &mut last_trigger,
                     &mut last_dismiss,
-                    &mut spawned_at,
                     &state_path,
                     &dismiss_path,
                 ),
@@ -342,16 +355,15 @@ fn point_is_text_target(p: Option<automation::PointElement>) -> bool {
 fn handle_trigger(
     event: hooks::TriggerEvent,
     settings: &config::AppSettings,
-    child: &mut Option<Child>,
-    visible: &mut Vec<usize>,
-    last_capture: &mut Option<automation::CaptureResult>,
+    overlay_visible: bool,
+    trigger_inflight: &mut bool,
+    trigger_tx: &std::sync::mpsc::Sender<Option<TriggerOutcome>>,
     last_trigger: &mut Instant,
     last_dismiss: &mut Instant,
-    spawned_at: &mut Instant,
     state_path: &std::path::Path,
     dismiss_path: &std::path::Path,
 ) {
-    if child.is_some() {
+    if overlay_visible || *trigger_inflight {
         return;
     }
     let enabled = match event {
@@ -387,6 +399,34 @@ fn handle_trigger(
         }
     }
 
+    *trigger_inflight = true;
+    let worker_settings = settings.clone();
+    let worker_tx = trigger_tx.clone();
+    let worker_state_path = state_path.to_path_buf();
+    let worker_dismiss_path = dismiss_path.to_path_buf();
+    std::thread::spawn(move || {
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            run_trigger_pipeline(event, &worker_settings, &worker_state_path, &worker_dismiss_path)
+        }))
+        .unwrap_or(None);
+        let _ = worker_tx.send(outcome);
+    });
+}
+
+struct TriggerOutcome {
+    capture: automation::CaptureResult,
+    child: Option<Child>,
+    visible: Vec<usize>,
+}
+
+fn run_trigger_pipeline(
+    event: hooks::TriggerEvent,
+    settings: &config::AppSettings,
+    state_path: &std::path::Path,
+    dismiss_path: &std::path::Path,
+) -> Option<TriggerOutcome> {
+    let is_hotkey = matches!(event, hooks::TriggerEvent::CustomHotkey);
+    let policy = triggers::ConditionPolicy::for_level(settings.trigger_sensitivity);
     std::thread::sleep(std::time::Duration::from_millis(200));
     let process_name = automation::foreground_process_name();
     let mut capture = automation::capture();
@@ -428,7 +468,7 @@ fn handle_trigger(
     let capture = match capture {
         Some(c) => c,
         None => {
-            return;
+            return None;
         }
     };
     let raw_point = cursor_point();
@@ -439,7 +479,7 @@ fn handle_trigger(
             || !capture.value_text.trim().is_empty()
             || !capture.document_text.trim().is_empty();
         if !triggers::point_gate_accepts(&policy, point_text_like, focused_has_text) {
-            return;
+            return None;
         }
     }
     let hwnd = unsafe { windows::Win32::UI::WindowsAndMessaging::WindowFromPoint(POINT { x: raw_point.0, y: raw_point.1 }) };
@@ -487,18 +527,21 @@ fn handle_trigger(
         )
     };
     if decision.case == triggers::TriggerCase::Unsupported {
-        return;
+        return None;
     }
     let effective = config::effective_actions(settings);
     let allow_llm = !settings.encrypted_api_key.is_empty();
     let actions = visible_actions(&effective, allow_llm, decision);
     if actions.is_empty() {
-        return;
+        return None;
     }
-    *last_capture = Some(capture);
-    *child = spawn_overlay(state_path, dismiss_path, &actions, raw_point, settings.overlay_icon_only, settings.theme);
-    *visible = actions.into_iter().map(|(i, _)| i).collect();
-    *spawned_at = Instant::now();
+    let child = spawn_overlay(state_path, dismiss_path, &actions, raw_point, settings.overlay_icon_only, settings.theme);
+    let visible = actions.into_iter().map(|(i, _)| i).collect();
+    Some(TriggerOutcome {
+        capture,
+        child,
+        visible,
+    })
 }
 
 fn visible_actions(
