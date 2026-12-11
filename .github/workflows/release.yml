@@ -12,7 +12,7 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -50,7 +50,7 @@ jobs:
           Copy-Item target/release/ToastBar.exe publish/installer/
 
       - name: Compile installer with Inno Setup
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+        uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
         with:
           path: installer/ToastBar.iss
           options: /DMyAppVersion=${{ steps.version.outputs.version }}
@@ -108,7 +108,7 @@ jobs:
           Get-Item $msix | Format-List Name, Length
 
       - name: Upload MSIX artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ToastBar-${{ steps.version.outputs.tag }}-msix
           path: msix-dist/*
@@ -144,7 +144,7 @@ jobs:
           $global:LASTEXITCODE = 0
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: ToastBar ${{ steps.version.outputs.tag }}
           prerelease: ${{ steps.version.outputs.prerelease }}
