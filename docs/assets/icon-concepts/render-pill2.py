@@ -63,14 +63,6 @@ def icon_master():
     cap_x0 = 0
     cap_y0 = (S - cap_h) // 2
 
-    # outer glow
-    glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.rounded_rectangle([cap_x0, cap_y0, cap_x0 + cap_w - 1, cap_y0 + cap_h - 1],
-                        radius=cap_r, fill=(LAV[0], LAV[1], LAV[2], 55))
-    glow = glow.filter(ImageFilter.GaussianBlur(40))
-    img = Image.alpha_composite(img, glow)
-
     # capsule
     capsule = vertical_gradient_rect(
         cap_w, cap_h, cap_r,
@@ -78,11 +70,25 @@ def icon_master():
     )
     img.paste(capsule, (cap_x0, cap_y0), capsule)
 
-    # subtle inner top highlight
+    # inner glow: lavender bloom contained inside the capsule (no outer halo)
+    inset = 36
+    glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.rounded_rectangle([cap_x0 + inset, cap_y0 + inset, cap_x0 + cap_w - 1 - inset, cap_y0 + cap_h - 1 - inset],
+                        radius=cap_r - inset, fill=(LAV[0], LAV[1], LAV[2], 55))
+    glow = glow.filter(ImageFilter.GaussianBlur(28))
+    cap_mask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(cap_mask).rounded_rectangle([cap_x0, cap_y0, cap_x0 + cap_w - 1, cap_y0 + cap_h - 1],
+                                              radius=cap_r, fill=255)
+    glow.putalpha(Image.composite(glow.getchannel("A"), Image.new("L", (S, S), 0), cap_mask))
+    img = Image.alpha_composite(img, glow)
+
+    # subtle inner top highlight (clipped to capsule)
     hl = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     hd = ImageDraw.Draw(hl)
     hd.rounded_rectangle([60, cap_y0 + 48, S - 60, cap_y0 + 110], radius=32, fill=(255, 255, 255, 45))
     hl = hl.filter(ImageFilter.GaussianBlur(22))
+    hl.putalpha(Image.composite(hl.getchannel("A"), Image.new("L", (S, S), 0), cap_mask))
     img = Image.alpha_composite(img, hl)
 
     # two horizontal mini-pills inside capsule, horizontally centered
