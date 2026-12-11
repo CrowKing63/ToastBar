@@ -303,13 +303,14 @@ fn hotkey_without_selection_leaves_no_visible_actions() {
 }
 
 #[test]
-fn clipboard_fallback_enabled_only_at_l5() {
-    for level in 1..=4u8 {
+fn clipboard_fallback_enabled_at_l4_l5() {
+    for level in 1..=3u8 {
         assert!(
             !ConditionPolicy::for_level(level).clipboard_fallback,
             "L{level} must keep the fallback off"
         );
     }
+    assert!(ConditionPolicy::for_level(4).clipboard_fallback);
     assert!(ConditionPolicy::for_level(5).clipboard_fallback);
 }
 

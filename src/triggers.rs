@@ -131,7 +131,7 @@ impl ConditionPolicy {
                 relax_control_types: true,
                 require_verified_selection: false,
                 relaxed_selection: true,
-                clipboard_fallback: false,
+                clipboard_fallback: true,
             },
             _ => Self {
                 cursor: CursorPolicy::Skip,

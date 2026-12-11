@@ -30,7 +30,7 @@ Click any action button to run it. Dismiss with **Esc**, a **right-click**, a cl
 
 The triggers can be toggled one by one in Settings. Actions are filtered at runtime: LLM actions stay hidden until an API key is saved, and write actions (Paste/Cut/etc.) only appear in editable controls.
 
-A **Trigger sensitivity** setting tunes how eagerly the bar appears across five levels (Minimum → Maximum): strict levels only pop up on confirmed selections in editable controls, while relaxed levels also react to focused text fields and a broader set of controls. At Maximum — and via the custom hotkey at any level — if an app does not expose its selection to Windows UIA, ToastBar falls back to a verified clipboard copy (Ctrl+C); terminals and password managers are always excluded.
+A **Trigger sensitivity** setting tunes how eagerly the bar appears across five levels (Minimum → Maximum): strict levels only pop up on confirmed selections in editable controls, while relaxed levels also react to focused text fields and a broader set of controls. At Relaxed and Maximum — and via the custom hotkey at any level — if an app does not expose its selection to Windows UIA, ToastBar falls back to a verified clipboard copy (Ctrl+C); terminals and password managers are always excluded.
 
 ---
 
