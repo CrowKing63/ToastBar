@@ -75,6 +75,7 @@ pub struct ConditionPolicy {
     pub relax_control_types: bool,
     pub require_verified_selection: bool,
     pub relaxed_selection: bool,
+    pub clipboard_fallback: bool,
 }
 
 impl ConditionPolicy {
@@ -91,6 +92,7 @@ impl ConditionPolicy {
                 relax_control_types: false,
                 require_verified_selection: true,
                 relaxed_selection: false,
+                clipboard_fallback: false,
             },
             2 => Self {
                 cursor: CursorPolicy::IbeamOrArrow,
@@ -103,6 +105,7 @@ impl ConditionPolicy {
                 relax_control_types: false,
                 require_verified_selection: true,
                 relaxed_selection: false,
+                clipboard_fallback: false,
             },
             3 => Self {
                 cursor: CursorPolicy::IbeamOrArrow,
@@ -115,6 +118,7 @@ impl ConditionPolicy {
                 relax_control_types: false,
                 require_verified_selection: false,
                 relaxed_selection: false,
+                clipboard_fallback: false,
             },
             4 => Self {
                 cursor: CursorPolicy::Skip,
@@ -127,6 +131,7 @@ impl ConditionPolicy {
                 relax_control_types: true,
                 require_verified_selection: false,
                 relaxed_selection: true,
+                clipboard_fallback: false,
             },
             _ => Self {
                 cursor: CursorPolicy::Skip,
@@ -139,6 +144,7 @@ impl ConditionPolicy {
                 relax_control_types: true,
                 require_verified_selection: false,
                 relaxed_selection: true,
+                clipboard_fallback: true,
             },
         }
     }
@@ -167,6 +173,22 @@ const BROWSER_CLASSES: [&str; 4] = [
 
 const CLIPBOARD_EDITOR_CLASSES: [&str; 3] = ["Notepad++", "EmEditorMainFrame3", "EmEditorMainFrame4"];
 const CLIPBOARD_EDITOR_PROCESSES: [&str; 3] = ["notepad++", "emeditor", "sublime_text"];
+const CLIPBOARD_FALLBACK_EXCLUDED_PROCESSES: [&str; 14] = [
+    "windowsterminal.exe",
+    "cmd.exe",
+    "conhost.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "mintty.exe",
+    "conemu64.exe",
+    "alacritty.exe",
+    "wezterm-gui.exe",
+    "hyper.exe",
+    "1password.exe",
+    "bitwarden.exe",
+    "keepass.exe",
+    "keepassxc.exe",
+];
 
 fn eq_ignore_case(value: &str, candidates: &[&str]) -> bool {
     candidates
@@ -187,6 +209,10 @@ pub fn is_clipboard_fallback_editor(hwnd_class: &str, root_class: &str, process_
     eq_ignore_case(hwnd_class, &CLIPBOARD_EDITOR_CLASSES)
         || eq_ignore_case(root_class, &CLIPBOARD_EDITOR_CLASSES)
         || eq_ignore_case(process_name, &CLIPBOARD_EDITOR_PROCESSES)
+}
+
+pub fn is_clipboard_fallback_excluded(process_name: &str) -> bool {
+    eq_ignore_case(process_name, &CLIPBOARD_FALLBACK_EXCLUDED_PROCESSES)
 }
 
 pub fn cursor_gate_accepts(policy: &ConditionPolicy, ibeam: bool, arrow: bool) -> bool {

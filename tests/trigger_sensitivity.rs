@@ -301,3 +301,41 @@ fn hotkey_without_selection_leaves_no_visible_actions() {
         .collect();
     assert!(visible.is_empty());
 }
+
+#[test]
+fn clipboard_fallback_enabled_only_at_l5() {
+    for level in 1..=4u8 {
+        assert!(
+            !ConditionPolicy::for_level(level).clipboard_fallback,
+            "L{level} must keep the fallback off"
+        );
+    }
+    assert!(ConditionPolicy::for_level(5).clipboard_fallback);
+}
+
+#[test]
+fn clipboard_fallback_excluded_processes() {
+    for name in [
+        "windowsterminal.exe",
+        "cmd.exe",
+        "conhost.exe",
+        "powershell.exe",
+        "pwsh.exe",
+        "mintty.exe",
+        "conemu64.exe",
+        "alacritty.exe",
+        "wezterm-gui.exe",
+        "hyper.exe",
+        "1password.exe",
+        "bitwarden.exe",
+        "keepass.exe",
+        "keepassxc.exe",
+    ] {
+        assert!(triggers::is_clipboard_fallback_excluded(name), "{name}");
+    }
+    assert!(triggers::is_clipboard_fallback_excluded("WINDOWSTERMINAL.EXE"));
+    assert!(triggers::is_clipboard_fallback_excluded("KeepAssXC.exe"));
+    for name in ["chrome.exe", "notepad.exe", "explorer.exe", "msedge.exe"] {
+        assert!(!triggers::is_clipboard_fallback_excluded(name), "{name}");
+    }
+}

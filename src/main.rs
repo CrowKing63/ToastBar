@@ -388,7 +388,44 @@ fn handle_trigger(
     }
 
     std::thread::sleep(std::time::Duration::from_millis(200));
-    let capture = match automation::capture() {
+    let process_name = automation::foreground_process_name();
+    let mut capture = automation::capture();
+    let needs_fallback = capture
+        .as_ref()
+        .is_none_or(|c| c.selected_text.trim().is_empty());
+    let fallback_allowed = needs_fallback
+        && (policy.clipboard_fallback || is_hotkey)
+        && process_name
+            .as_deref()
+            .is_some_and(|name| !triggers::is_clipboard_fallback_excluded(name));
+    let mut synthesized = false;
+    if fallback_allowed {
+        if let Some(text) = clipboard::capture_via_clipboard() {
+            if !text.trim().is_empty() {
+                match capture.as_mut() {
+                    Some(c) => {
+                        c.selected_text = text;
+                        c.has_selection = true;
+                    }
+                    None => {
+                        capture = Some(automation::CaptureResult {
+                            element_name: String::new(),
+                            class_name: String::new(),
+                            control_type: 0,
+                            selected_text: text,
+                            document_text: String::new(),
+                            value_text: String::new(),
+                            selection_rect: None,
+                            is_editable: false,
+                            has_selection: true,
+                        });
+                        synthesized = true;
+                    }
+                }
+            }
+        }
+    }
+    let capture = match capture {
         Some(c) => c,
         None => {
             return;
@@ -412,13 +449,17 @@ fn handle_trigger(
     let focused_rect = automation::focused_element_rect();
     let selection_rect = capture.selection_rect.map(|r| (r.left, r.top, r.right, r.bottom));
     let bounds = selection_rect.or_else(|| focused_rect.map(|r| (r.left, r.top, r.right, r.bottom)));
-    let focused = Some(triggers::FocusInfo {
-        control_type: automation::control_type_of(capture.control_type),
-        writable: capture.is_editable,
-        has_text_pattern: capture.has_selection || !capture.document_text.is_empty(),
-        has_selection: capture.has_selection,
-        bounds,
-    });
+    let focused = if synthesized {
+        None
+    } else {
+        Some(triggers::FocusInfo {
+            control_type: automation::control_type_of(capture.control_type),
+            writable: capture.is_editable,
+            has_text_pattern: capture.has_selection || !capture.document_text.is_empty(),
+            has_selection: capture.has_selection,
+            bounds,
+        })
+    };
     let is_keyboard = matches!(event, hooks::TriggerEvent::KeyboardSelection | hooks::TriggerEvent::CustomHotkey | hooks::TriggerEvent::LongPress);
     let decision = if is_hotkey {
         let decision = triggers::hotkey_decision(
@@ -432,7 +473,7 @@ fn handle_trigger(
             &policy,
             &class_of(hwnd),
             &class_of(root),
-            "",
+            process_name.as_deref().unwrap_or(""),
             raw_point,
             focused,
             point_info.map(|p| p.control_type),

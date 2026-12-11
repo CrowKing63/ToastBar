@@ -1,12 +1,16 @@
 use windows::core::IUnknown;
-use windows::Win32::Foundation::{POINT, RECT};
+use windows::Win32::Foundation::{CloseHandle, POINT, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, SAFEARRAY};
 use windows::Win32::System::Ole::SafeArrayDestroy;
+use windows::Win32::System::Threading::{
+    OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern,
     IUIAutomationTextRange, IUIAutomationTextRangeArray, IUIAutomationValuePattern,
     UIA_TextPatternId, UIA_ValuePatternId,
 };
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
 use crate::triggers::ControlType;
 
@@ -258,4 +262,42 @@ pub fn element_name_at(point: (i32, i32)) -> Option<String> {
     let auto = automation()?;
     let elem = unsafe { auto.ElementFromPoint(POINT { x: point.0, y: point.1 }) }.ok()?;
     Some(element_name(&elem))
+}
+
+pub fn foreground_process_name() -> Option<String> {
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.0.is_null() {
+        return None;
+    }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    if pid == 0 {
+        return None;
+    }
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+    let mut buf = [0u16; 1024];
+    let mut len = buf.len() as u32;
+    let ok = unsafe {
+        QueryFullProcessImageNameW(
+            handle,
+            PROCESS_NAME_WIN32,
+            windows::core::PWSTR(buf.as_mut_ptr()),
+            &mut len,
+        )
+    }
+    .is_ok();
+    let _ = unsafe { CloseHandle(handle) };
+    if !ok || len == 0 {
+        return None;
+    }
+    let full = String::from_utf16_lossy(&buf[..len as usize]);
+    let name = match full.rsplit_once(['\\', '/']) {
+        Some((_, tail)) => tail,
+        None => full.as_str(),
+    };
+    if name.is_empty() {
+        None
+    } else {
+        Some(name.to_string())
+    }
 }

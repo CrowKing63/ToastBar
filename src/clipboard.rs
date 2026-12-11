@@ -1,6 +1,7 @@
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
+    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, OpenClipboard,
+    SetClipboardData,
 };
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Ole::CF_UNICODETEXT;
@@ -46,6 +47,18 @@ pub fn send_shift_key(vk: u16) -> bool {
         key_event(vk, false),
         key_event(vk, true),
         key_event(0x10, true),
+    ];
+    unsafe { SendInput(&events, std::mem::size_of::<INPUT>() as i32) == events.len() as u32 }
+}
+
+pub fn send_ctrl_key_release_modifiers(vk: u16) -> bool {
+    let events = [
+        key_event(0x10, true),
+        key_event(0x12, true),
+        key_event(0x11, false),
+        key_event(vk, false),
+        key_event(vk, true),
+        key_event(0x11, true),
     ];
     unsafe { SendInput(&events, std::mem::size_of::<INPUT>() as i32) == events.len() as u32 }
 }
@@ -127,6 +140,37 @@ pub fn replace_selected_text(text: &str) -> bool {
         .join();
     }
     ok
+}
+
+pub fn clipboard_sequence_number() -> u32 {
+    unsafe { GetClipboardSequenceNumber() }
+}
+
+pub fn capture_via_clipboard() -> Option<String> {
+    let seq_before = clipboard_sequence_number();
+    let previous = get_clipboard_text();
+    if !send_ctrl_key_release_modifiers(0x43) {
+        return None;
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(250);
+    loop {
+        if clipboard_sequence_number() != seq_before {
+            break;
+        }
+        if std::time::Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let text = get_clipboard_text();
+    if let Some(previous) = previous {
+        let _ = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            copy_to_clipboard(&previous);
+        })
+        .join();
+    }
+    text
 }
 
 pub fn url_encode(text: &str) -> String {
