@@ -179,7 +179,7 @@ impl SettingsApp {
             return false;
         }
         self.key_configured = !self.settings.encrypted_api_key.is_empty();
-        self.set_status(StatusKind::Success, "Settings saved".into());
+        self.set_status(StatusKind::Success, "Saved".into());
         if key_saved {
             self.api_key_input.clear();
         }
@@ -273,32 +273,6 @@ impl SettingsApp {
                         .color(pal.accent_text),
                     "https://github.com/CrowKing63/ToastBar",
                 );
-                if !self.status.is_empty() {
-                    let status_color = self.status_color();
-                    ui.add_space(12.0);
-                    let (status_rect, _) =
-                        ui.allocate_exact_size(egui::vec2(190.0, 20.0), Sense::hover());
-                    let painter = ui.painter_at(status_rect);
-                    let mut x = status_rect.left();
-                    let cy = status_rect.center().y;
-                    if self.status_kind == StatusKind::Success {
-                        let icon_galley = painter.layout_no_wrap(
-                            "\u{E73E}".to_string(),
-                            FontId::new(14.0, FontFamily::Name("MDL2".into())),
-                            status_color,
-                        );
-                        let icon_pos = egui::pos2(x, cy - icon_galley.size().y / 2.0);
-                        painter.galley(icon_pos, icon_galley, self.pal.text_secondary);
-                        x += 14.0 + 6.0;
-                    }
-                    let text_galley = painter.layout_no_wrap(
-                        self.status.clone(),
-                        FontId::new(12.0, FontFamily::Proportional),
-                        status_color,
-                    );
-                    let text_pos = egui::pos2(x, cy - text_galley.size().y / 2.0);
-                    painter.galley(text_pos, text_galley, status_color);
-                }
             });
         });
     }
@@ -321,7 +295,7 @@ impl SettingsApp {
             let active = index == self.active_section;
             let item_h = 36.0;
             let (rect, resp) =
-                ui.allocate_exact_size(egui::vec2(ui.available_width(), item_h), Sense::click());
+                ui.allocate_exact_size(egui::vec2(SIDEBAR_W, item_h), Sense::click());
             let hovered = resp.hovered();
             if active || hovered {
                 ui.painter()
@@ -354,6 +328,34 @@ impl SettingsApp {
                 self.active_section = index;
             }
             ui.add_space(4.0);
+        }
+        if !self.status.is_empty() {
+            let status_color = self.status_color();
+            let max_rect = ui.max_rect();
+            let rect = egui::Rect::from_min_size(
+                egui::pos2(max_rect.min.x, max_rect.max.y - 36.0),
+                egui::vec2(max_rect.width(), 22.0),
+            );
+            let painter = ui.painter_at(rect);
+            let mut x = rect.left() + 12.0;
+            let cy = rect.center().y;
+            if self.status_kind == StatusKind::Success {
+                let icon_galley = painter.layout_no_wrap(
+                    "\u{E73E}".to_string(),
+                    FontId::new(13.0, FontFamily::Name("MDL2".into())),
+                    status_color,
+                );
+                let icon_pos = egui::pos2(x, cy - icon_galley.size().y / 2.0);
+                painter.galley(icon_pos, icon_galley, self.pal.text_secondary);
+                x += 13.0 + 6.0;
+            }
+            let text_galley = painter.layout_no_wrap(
+                self.status.clone(),
+                FontId::new(12.0, FontFamily::Proportional),
+                status_color,
+            );
+            let text_pos = egui::pos2(x, cy - text_galley.size().y / 2.0);
+            painter.galley(text_pos, text_galley, status_color);
         }
     }
     fn draw_api(&mut self, ui: &mut egui::Ui) {

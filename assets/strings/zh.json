@@ -144,7 +144,7 @@
   "Str_PopupPosition": "弹窗位置",
   "Str_PopupAutoClose": "自动关闭弹窗",
   "Str_PopupAutoCloseSeconds": "自动关闭延迟（秒）",
-  "Str_PopupPositionBottomRight": "右下角（当前）",
+  "Str_PopupPositionBottomRight": "右下角",
   "Str_PopupPositionNearCursor": "靠近光标",
   "Str_PopupPositionNearSelection": "靠近选区",
   "Str_PopupPositionNearActionBar": "靠近操作栏",

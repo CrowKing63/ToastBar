@@ -145,7 +145,7 @@
   "Str_PopupPosition": "ポップアップの位置",
   "Str_PopupAutoClose": "ポップアップを自動で閉じる",
   "Str_PopupAutoCloseSeconds": "自動で閉じるまでの時間（秒）",
-  "Str_PopupPositionBottomRight": "右下（現在）",
+  "Str_PopupPositionBottomRight": "右下",
   "Str_PopupPositionNearCursor": "カーソルの近く",
   "Str_PopupPositionNearSelection": "選択範囲の近く",
   "Str_PopupPositionNearActionBar": "アクションバーの近く",

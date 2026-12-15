@@ -144,7 +144,7 @@
   "Str_PopupPosition": "Posição do popup",
   "Str_PopupAutoClose": "Fechar automaticamente o popup",
   "Str_PopupAutoCloseSeconds": "Fechar automaticamente após (segundos)",
-  "Str_PopupPositionBottomRight": "Abaixo à direita (atual)",
+  "Str_PopupPositionBottomRight": "Abaixo à direita",
   "Str_PopupPositionNearCursor": "Perto do cursor",
   "Str_PopupPositionNearSelection": "Perto da seleção",
   "Str_PopupPositionNearActionBar": "Perto da barra de ações",

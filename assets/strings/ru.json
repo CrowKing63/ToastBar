@@ -144,7 +144,7 @@
   "Str_PopupPosition": "Позиция всплывающего окна",
   "Str_PopupAutoClose": "Автоматически закрывать всплывающее окно",
   "Str_PopupAutoCloseSeconds": "Автоматически закрывать через (секунд)",
-  "Str_PopupPositionBottomRight": "Внизу справа (текущая)",
+  "Str_PopupPositionBottomRight": "Внизу справа",
   "Str_PopupPositionNearCursor": "Рядом с курсором",
   "Str_PopupPositionNearSelection": "Рядом с выделением",
   "Str_PopupPositionNearActionBar": "Рядом с панелью действий",
