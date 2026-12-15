@@ -24,6 +24,7 @@ pub struct OverlayState {
 
 const PILL_H: f32 = 48.0;
 const PILL_RADIUS: u8 = 22;
+const AUTO_HIDE_SECS: u64 = 10;
 
 mod win32_dwm {
     use std::os::raw::c_void;
@@ -144,6 +145,7 @@ struct OverlayApp {
     state: OverlayState,
     dismiss_path: std::path::PathBuf,
     closed: bool,
+    last_activity: std::time::Instant,
     hwnd: usize,
     exit_code: std::sync::Arc<std::sync::Mutex<i32>>,
     pal: PopupPalette,
@@ -160,6 +162,7 @@ impl OverlayApp {
             state,
             dismiss_path,
             closed: false,
+            last_activity: std::time::Instant::now(),
             hwnd: 0,
             exit_code,
             pal,
@@ -272,6 +275,18 @@ impl eframe::App for OverlayApp {
         }
 
         let rect = root_ui.ctx().viewport_rect();
+        let hovering = root_ui.input(|i| {
+            i.pointer
+                .interact_pos()
+                .map(|p| rect.contains(p))
+                .unwrap_or(false)
+        });
+        if hovering {
+            self.last_activity = std::time::Instant::now();
+        } else if self.last_activity.elapsed() >= std::time::Duration::from_secs(AUTO_HIDE_SECS) {
+            self.close(root_ui, 0);
+            return;
+        }
         root_ui.painter().add(
             Shadow {
                 offset: [0, 0],
