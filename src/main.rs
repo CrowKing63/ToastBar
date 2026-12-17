@@ -127,6 +127,7 @@ fn run_parent() {
                 child = None;
                 if code >= 100 && code < 200 {
                     let effective = config::effective_actions(&settings);
+                    let mut rerun_after = false;
                     if let Some(index) = visible.get((code - 100) as usize).copied() {
                         if let Some(action) = effective.get(index).cloned() {
                             let point = cursor_point();
@@ -147,10 +148,30 @@ fn run_parent() {
                             if !used_llm && settings.sound_enabled {
                                 sounds::play(sounds::SoundKind::Action);
                             }
+                            rerun_after = action.action_type() == actions::ActionType::SelectAll;
                         }
                     }
                     visible.clear();
                     last_dismiss = Instant::now();
+                    if rerun_after {
+                        trigger_inflight = true;
+                        let worker_settings = settings.clone();
+                        let worker_tx = trigger_tx.clone();
+                        let worker_state_path = state_path.to_path_buf();
+                        let worker_dismiss_path = dismiss_path.to_path_buf();
+                        std::thread::spawn(move || {
+                            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                run_trigger_pipeline(
+                                    hooks::TriggerEvent::ActionRerun,
+                                    &worker_settings,
+                                    &worker_state_path,
+                                    &worker_dismiss_path,
+                                )
+                            }))
+                            .unwrap_or(None);
+                            let _ = worker_tx.send(outcome);
+                        });
+                    }
                 }
             }
         }
@@ -425,7 +446,7 @@ fn run_trigger_pipeline(
     state_path: &std::path::Path,
     dismiss_path: &std::path::Path,
 ) -> Option<TriggerOutcome> {
-    let is_hotkey = matches!(event, hooks::TriggerEvent::CustomHotkey);
+    let is_hotkey = matches!(event, hooks::TriggerEvent::CustomHotkey | hooks::TriggerEvent::ActionRerun);
     let policy = triggers::ConditionPolicy::for_level(settings.trigger_sensitivity);
     std::thread::sleep(std::time::Duration::from_millis(200));
     let process_name = automation::foreground_process_name();

@@ -50,6 +50,7 @@ pub enum TriggerEvent {
     Escape,
     ClipboardShortcut,
     CustomHotkey,
+    ActionRerun,
 }
 
 static EVENT_TX: OnceLock<Sender<TriggerEvent>> = OnceLock::new();
