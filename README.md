@@ -1,4 +1,4 @@
-# <img src="docs/assets/icon-concepts/icon3c-2-256.png" width="28" valign="middle"/> ToastBar
+# <img src="docs/assets/toastbar-icon.png" width="28" valign="middle"/> ToastBar
 
 **A free, open-source alternative to Snipdo for Windows.**
 

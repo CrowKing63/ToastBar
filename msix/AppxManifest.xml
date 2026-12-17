@@ -41,7 +41,7 @@
       <uap:VisualElements
         DisplayName="ToastBar"
         Description="AI action bar for selected text"
-        BackgroundColor="#11131B"
+        BackgroundColor="#2D2D32"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png" />
       <!-- Startup registration: MSIX apps cannot use the HKCU Run key (files under
