@@ -188,8 +188,13 @@ pub fn url_encode(text: &str) -> String {
 }
 
 pub fn browser_search(text: &str) {
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
     let url = format!("https://www.google.com/search?q={}", url_encode(text));
-    let _ = std::process::Command::new("cmd")
-        .args(["/C", "start", "", &url])
-        .spawn();
+    let wide: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+    let _ = unsafe {
+        ShellExecuteW(None, w!("open"), PCWSTR(wide.as_ptr()), None, None, SW_SHOWNORMAL)
+    };
 }
